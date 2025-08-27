@@ -1,0 +1,55 @@
+repos:
+  # Keep language-agnostic utilities
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+        verbose: true
+      - id: check-added-large-files
+        verbose: true
+      - id: no-commit-to-branch
+        verbose: true
+      - id: check-shebang-scripts-are-executable
+        verbose: true
+
+  # Replace Black, isort, and Pylint with Ruff
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.12.2
+    hooks:
+      - id: ruff
+        # Keep on commit - catches bugs and logic errors
+        args: [--fix-only]
+      - id: ruff-format
+        stages: [pre-push]
+
+  # # Keep MyPy for type checking
+  # - repo: https://github.com/pre-commit/mirrors-mypy
+  #   rev: v1.8.0
+  #   hooks:
+  #     - id: mypy
+  #       additional_dependencies: [types-all]
+
+  # Keep non-Python tools
+  - repo: https://github.com/pre-commit/mirrors-prettier
+    rev: v3.1.0
+    hooks:
+      - id: prettier
+        stages: [pre-push]
+        args: [--write]
+        types_or: [yaml]
+        verbose: true
+
+  # Mark false positives with an inline `pragma: allowlist secret` comment
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        stages: [pre-push]
+        exclude: |
+          (?x)^(
+            \.cruft\.json$|
+            .*\.env$|
+            tests/.*|
+            docs/.*\.md$|
+            .*\.lock$
+          )$

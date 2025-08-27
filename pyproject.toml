@@ -1,0 +1,226 @@
+[tool.poetry]
+name = "logsage"
+description = "A short description of the project"
+version = "0.0.1"
+readme = "README.md"
+authors = ["Haim Elisha <helisha@nvidia.com>"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+]
+
+# If you wish to include packages from a specific directory, use the following configuration.
+# This is useful if you want to change the name of the root package.
+# packages = [
+#     { include = "__init__.py", from = "src", to = "testrepo" },
+#     { include = "testrepo1", from = "src", to = "testrepo" },
+#     { include = "testrepo2", from = "src", to = "testrepo" }
+# ]
+packages = [
+    { include = "logsage" }
+]
+
+[tool.poetry.dependencies]
+python = ">=3.11,<4.0"
+
+[tool.poetry.group.dev.dependencies]
+pre-commit = "^4.2.0"
+pytest = "^8.4.1"
+pytest-cov = "^6.1.0"
+bump2version = "^1.0.1"
+licensecheck = "^2025.1.0"
+mypy = "^1.0.0"
+ruff = "^0.12.2"
+
+[[tool.poetry.source]]
+name = "PyPI"
+priority = "primary"
+
+# [[tool.poetry.source]]
+# name = "gitlab"
+# url = "https://gitlab.nvidia.com/api/v4/projects/189250/packages/pypi"
+# priority = "supplemental"
+
+[[tool.poetry.source]]
+name = "nv-private-pypi"
+url = "https://urm.nvidia.com/artifactory/api/pypi/sw-networking-ai-security-pypi-local/simple"
+priority = "supplemental"
+
+# For poetry adding packages from explicit sources, use the following command:
+# poetry add <package_name> --source=<source_name>
+[[tool.poetry.source]]
+name = "nv-shared-pypi"
+url = "https://urm.nvidia.com/artifactory/api/pypi/nv-shared-pypi-local/simple"
+priority = "explicit"
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+# Ruff configuration - replaces Black, isort, and most Pylint rules
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [
+    ".git",
+    ".venv",
+    "__pycache__",
+    "build",
+    "dist"
+]
+
+[tool.ruff.lint]
+# Enable comprehensive rule sets
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # Pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "C4",   # flake8-comprehensions
+    "UP",   # pyupgrade
+    "SIM",  # flake8-simplify
+    "PL",   # Pylint
+    "RUF",  # Ruff-specific rules
+    "N",    # pep8-naming
+    "D",    # pydocstyle
+    "S",    # flake8-bandit (security)
+    "A",    # flake8-builtins 
+    "COM",  # flake8-commas
+    "DTZ",  # flake8-datetimez
+    "T20",  # flake8-print
+    "PT",   # flake8-pytest-style
+    "Q",    # flake8-quotes
+    "RET",  # flake8-return
+    "TCH",  # flake8-type-checking
+    "ARG",  # flake8-unused-arguments
+    "PTH",  # flake8-use-pathlib
+]
+
+# Ignore specific rules if needed
+ignore = [
+    "E501",     # Line too long (handled by formatter)
+    "PLR0913",  # Too many arguments
+    "D203",     # 1 blank line required before class docstring (conflicts with D211)
+    "D213",     # Multi-line docstring summary should start at the second line (conflicts with D212)
+    "COM812",   # Trailing comma missing (conflicts with formatter)
+    "COM819",   # Trailing comma prohibited (conflicts with formatter)
+    "Q000",     # Single quotes found but double quotes preferred (conflicts with format settings)
+    "Q001",     # Single quote docstrings found but double quotes preferred
+    "Q002",     # Docstring is missing
+#    "Q003",     # Change outer quotes to avoid escaping inner quotes
+    "S101",     # Use of assert detected (useful in tests)
+    "T201",     # print found (useful for debugging, can be removed in production)
+    "PLR2004",  # Magic value used in comparison (overly strict)
+    "PLR0915",  # Too many statements (overly strict)
+    "ARG001",   # Unused function argument (common in overrides)
+    "ARG002",   # Unused method argument (common in overrides)
+    "D100",     # Missing docstring in public module
+    "D101",     # Missing docstring in public class
+    "D102",     # Missing docstring in public method
+    "D103",     # Missing docstring in public function
+    "D104",     # Missing docstring in public package
+    "D107",     # Missing docstring in `__init__`
+    "D415",     # First line should end with a period, question mark, or exclamation point
+]
+
+# Allow autofix for specific rule types
+fixable = ["ALL"]
+unfixable = []
+
+[tool.ruff.format]
+# Use single quotes to match your preference
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+
+[tool.ruff.lint.per-file-ignores]
+# Ignore specific rules in test files
+"tests/**/*.py" = [
+    "PLR2004",  # Magic value used in comparison
+    "S101",     # Use of assert detected
+    "D100",     # Missing docstring in public module
+    "D101",     # Missing docstring in public class
+    "D102",     # Missing docstring in public method
+    "D103",     # Missing docstring in public function
+    "ARG001",   # Unused function argument
+    "ARG002",   # Unused method argument
+    "PT011",    # pytest.raises() is too broad
+    "S105",     # Possible hardcoded password
+    "S106",     # Possible hardcoded password
+    "S108",     # Probable insecure usage of temp file/directory
+]
+
+# Ignore docstring rules in __init__.py files
+"**/__init__.py" = [
+    "D100",     # Missing docstring in public module
+    "D104",     # Missing docstring in public package
+    "F401",     # Module imported but unused (common in __init__.py)
+]
+
+# Ignore some rules in scripts and examples
+"scripts/**/*.py" = [
+    "T201",     # print found
+    "D100",     # Missing docstring in public module
+    "D103",     # Missing docstring in public function
+]
+
+"examples/**/*.py" = [
+    "T201",     # print found
+    "D100",     # Missing docstring in public module
+    "D103",     # Missing docstring in public function
+]
+
+[tool.ruff.lint.pydocstyle]
+# Use Google-style docstrings
+convention = "google"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = [
+    "--cov=logsage",
+    "--cov-report=html",
+    "--cov-report=term-missing",
+    "--cov-report=xml",
+    "--strict-markers",
+    "--disable-warnings",
+]
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "integration: marks tests as integration tests",
+    "unit: marks tests as unit tests",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::PendingDeprecationWarning",
+]
+
+# MyPy configuration - for type checking
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+strict_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+
+# Relax rules for test files
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false

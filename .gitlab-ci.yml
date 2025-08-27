@@ -1,0 +1,8 @@
+stages:
+  - test
+  - deploy
+
+include:
+  - local: ".gitlab/*.yml"
+  - local: ".gitlab/cd/*.yml"
+  - local: ".gitlab/ci/*.yml"

@@ -1,0 +1,21 @@
+{
+  "template": "ssh://git@gitlab-master.nvidia.com:12051/networking-ai-security/templates/python-package-poetry.git",
+  "commit": "e120d7581f71ec20dc80ba0ea177a689ae600b51",
+  "checkout": null,
+  "context": {
+    "cookiecutter": {
+      "project_name": "LogSage",
+      "project_description": "A short description of the project",
+      "package_name": "logsage",
+      "author_name": "Haim Elisha",
+      "author_email": "helisha@nvidia.com",
+      "auto_lint": true,
+      "min_python_version": "3.11",
+      "_nv_private_pypi_url": "https://urm.nvidia.com/artifactory/api/pypi/sw-networking-ai-security-pypi-local",
+      "_nv_shared_pypi_url": "https://urm.nvidia.com/artifactory/api/pypi/nv-shared-pypi-local",
+      "_template": "ssh://git@gitlab-master.nvidia.com:12051/networking-ai-security/templates/python-package-poetry.git",
+      "_commit": "e120d7581f71ec20dc80ba0ea177a689ae600b51"
+    }
+  },
+  "directory": null
+}

@@ -1,0 +1,26 @@
+# Common configurations for GitLab CI stages
+
+.python-job:
+  tags:
+    - mlops-general
+  image: python:3.11-bullseye
+  before_script:
+    - echo "Installing poetry..."
+    - apt-get update -qq
+    - apt-get install -y curl
+    - curl -sSL https://install.python-poetry.org | python3 -
+    - export PATH="$HOME/.local/bin:$PATH"
+    - poetry --version
+    - make install
+
+.docker-job:
+  tags:
+    - mlops-general
+  services:
+    - docker:24.0.5-dind
+  before_script:
+    - docker info
+    - apk add make bash
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
