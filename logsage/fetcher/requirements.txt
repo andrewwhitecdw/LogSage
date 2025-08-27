@@ -1,0 +1,5 @@
+requests==2.32.4
+numpy < 1.24
+pandas
+--index-url=https://sc-hw-artf.nvidia.com/artifactory/api/pypi/hwinf-gpuwa-pypi/simple
+nvdataflow
