@@ -1,0 +1,41 @@
+[tool.poetry]
+name = "attribution-analyzer"
+version = "0.2.0"
+description = "Auto-resume"
+authors = ["Rick Izzo <rizzo@nvidia.com>", "Haim Elisha <helisha@nvidia.com>"]
+readme = "README.md"
+
+packages = [
+    { include = "attribution_analyzer" },
+]
+
+[tool.poetry.scripts]
+attribution-analyzer = "attribution_analyzer.cli:main"
+
+# note: when adding more shared warthog repo package (i.e. anything in the shared "libs/" dir),
+# please update the tests_harness/Dockerfile section with package replacement, or the test
+# environment will fail to build correctly.
+[tool.poetry.dependencies]
+python = "^3.12"
+click = "^8.1.7"
+loguru = "^0.7"
+numpy = "^1.26.0"
+langchain = "^0.3.6"
+langchain-nvidia-ai-endpoints = "^0.3.5"
+fastapi = "^0.115.2"
+uvicorn = "^0.30.3"
+requests = "^2.32.3"
+prometheus-fastapi-instrumentator = "^7.0.0"
+pydantic-settings = "^2.3.4"
+pandas = "^2.2.2"
+drain3 = "^0.9.11"
+sympy = "^1.13.2"
+
+[tool.poetry.group.dev.dependencies]
+pytest-cov = "*"
+pytest = "*"
+pytest-mock = "*"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

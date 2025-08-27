@@ -1,0 +1,28 @@
+version: v2beta1
+name: heimdall-attribution-analyzer-devspace
+
+localRegistry:
+  enabled: false
+
+dependencies:
+  loki:
+    path: ../runai/hack/loki
+
+vars:
+  GITLAB_USERNAME:
+    source: env
+  GITLAB_TOKEN:
+    source: env
+  NGC_API_KEY:
+    source: env
+  RELEASE_PREFIX:
+    source: env
+  REGISTRY_PREFIX:
+    source: env
+images:
+  attribution-analyzer:
+    image: ${REGISTRY_PREFIX}/attribution-analyzer
+    tags:
+      - 'devspace-${GITLAB_USERNAME}-${devspace.git.commit}-#####'
+    dockerfile: ./Dockerfile
+    context: ".."

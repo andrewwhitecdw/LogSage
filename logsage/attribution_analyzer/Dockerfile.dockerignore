@@ -1,0 +1,6 @@
+*
+!attribution_analyzer/README.md
+!attribution_analyzer/attribution_analyzer
+!attribution_analyzer/poetry.lock
+!attribution_analyzer/pyproject.toml
+__pycache__
