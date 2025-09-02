@@ -1,7 +1,8 @@
-from pydantic import BaseModel
 from collections import OrderedDict
 
 from langchain_core.runnables import Runnable
+from pydantic import BaseModel
+
 
 class LRUCache:
 
@@ -12,9 +13,8 @@ class LRUCache:
     def get(self, key):
         if key not in self.cache:
             return -1
-        else:
-            self.cache.move_to_end(key)
-            return self.cache[key]
+        self.cache.move_to_end(key)
+        return self.cache[key]
 
     def put(self, key, value):
         self.cache[key] = value
@@ -50,6 +50,17 @@ class ErrorAttribution(BaseModel):
     attribution: str
     attribution_verbose: str
 
+class ErrorAttributionWithJobId(BaseModel):
+    application_errors_full: list = []
+    application_errors_unique: list = []
+    syslogs_errors_full: list = []
+    syslogs_errors_unique: list = []
+    auto_resume: str
+    auto_resume_verbose: str
+    attribution: str
+    attribution_verbose: str
+    job_id: str
+
 class JobLogsResult(BaseModel):
     job_id: int
     cluster_name: str
@@ -57,6 +68,30 @@ class JobLogsResult(BaseModel):
 
 class AppLogs(BaseModel):
     lines: list = []
+
+class ADILog(BaseModel):
+    data: list = []
+
+
+class AttributionID(BaseModel):
+    attribution_id: str
+
+
+class AttributionRequest(BaseModel):
+    attribution_id: str
+
+
+class AppLogsLen(BaseModel):
+    lines_len: int
+
+
+class LogsRequest(BaseModel):
+    attribution_id: str
+    log_stream: str
+
+
+class NewAttributionRequest(BaseModel):
+    job_id: str
 
 class FakeListLLM(Runnable):
     def __init__(self, batch_responses, invoke_response):
@@ -76,3 +111,5 @@ class FakeListLLM(Runnable):
         response = self._invoke_response[self._invoke_stage]
         self._invoke_stage += 1
         return response
+
+

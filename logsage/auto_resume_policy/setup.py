@@ -7,7 +7,7 @@ with open("requirements.txt", "r", encoding="utf-8") as fh:
     requirements = fh.read().splitlines()
 
 setup(
-    name="auto-resume-policy",
+    name="auto_resume_policy",
     version="0.1.0",
     author="NVIDIA Corporation",
     author_email="",
@@ -25,7 +25,7 @@ setup(
     install_requires=requirements,
     entry_points={
         'console_scripts': [
-            'auto-resume-policy=main:main',
+            'auto_resume_policy=main:main',
         ],
     },
-) 
+)

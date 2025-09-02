@@ -6,33 +6,63 @@
 #  distribution of this software and related documentation without an express
 #  license agreement from NVIDIA CORPORATION is strictly prohibited.
 
-import logging, re, time, os
-
+import logging
+import re
+import time
 from collections import defaultdict
-from typing import Optional, Union, List
 
 import pandas as pd
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, PromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
-from sympy.printing.numpy import const
 
-from .attribution_classes import ApplicationData #.
-from .consts import LLM_ENDPOINT_FAILED, CONTEXT_SIZE, HARDWARE_THR, \
-    POLICIES #.
-from .prompts import template_hardware_category_prompt, \
-    suggest_not_restart_not_started, suggest_not_restart_started, suggest_restart_not_started, suggest_restart_started, \
-    template_policy_instructions_training_started, template_policy_instructions_training_started_cut, \
-    template_policy_instructions_training_not_started, template_policy_instructions_output_format, \
-    template_app_error_cat, template_port_error, template_connection_issue, template_compute_networking_prompt, \
-    cordon_node_global_template_num, cordon_node_global_template_notnum, cordon_node_global_1o1_template_num, \
-    cordon_node_global_1o1_template_notnum, proposed_solution_text, template_app_memory_resource_exhaustion #.
-from .utils import return_started_or_not_text, compress_application_log, \
-    prepare_log_for_llm, compress_application_log_ordered_cut, sanitize_log_text, get_hardware_regex_errors, \
-    add_spaces_around_punctuation, convert_hex_to_special_token, convert_long_words_to_special_token, \
-    convert_numbers_to_token, compress_application_log_2, check_less_three, node_to_rank, \
-    compress_application_log_ordered_user_rec, get_not_hardware_regex_errors, check_if_iteration #.
+from logsage.auto_resume_policy.attribution_classes import ApplicationData  #.
+from logsage.auto_resume_policy.consts import (
+    CONTEXT_SIZE,
+    HARDWARE_THR,
+    LLM_ENDPOINT_FAILED,
+    POLICIES,  #.
+)
+from logsage.auto_resume_policy.prompts import (
+    cordon_node_global_1o1_template_notnum,  #.
+    cordon_node_global_1o1_template_num,
+    cordon_node_global_template_notnum,
+    cordon_node_global_template_num,
+    suggest_not_restart_not_started,
+    suggest_not_restart_started,
+    suggest_restart_not_started,
+    suggest_restart_started,
+    template_app_error_cat,
+    template_app_memory_resource_exhaustion,
+    template_compute_networking_prompt,
+    template_connection_issue,
+    template_hardware_category_prompt,
+    template_policy_instructions_output_format,
+    template_policy_instructions_training_not_started,
+    template_policy_instructions_training_started,
+    template_policy_instructions_training_started_cut,
+    template_port_error,
+)
+from logsage.auto_resume_policy.utils import (
+    add_spaces_around_punctuation,
+    check_if_iteration,
+    check_less_three,
+    compress_application_log,
+    compress_application_log_2,
+    compress_application_log_ordered_cut,
+    compress_application_log_ordered_user_rec,
+    convert_hex_to_special_token,
+    convert_long_words_to_special_token,
+    convert_numbers_to_token,
+    extract_attribution_explanation,  # .
+    get_hardware_regex_errors,
+    get_not_hardware_regex_errors,
+    node_to_rank,
+    prepare_log_for_llm,
+    return_started_or_not_text,
+    sanitize_log_text,
+)
 
 # setup uvicorn logger
 logger = logging.getLogger("uvicorn.error")
@@ -44,8 +74,7 @@ def check_end_iteration(application_log):
     return all_iteration
 
 def parse_text_to_dict(text: str) -> dict:
-    """
-    Parses a formatted text into a dictionary.
+    """Parses a formatted text into a dictionary.
 
     Args:
         text (str): The input text containing key-value pairs.
@@ -74,7 +103,7 @@ def get_first_strings(tuples_list: list) -> tuple[list, list]:
 
     return list(unique_templates.values()), list(unique_templates.keys())
 
-def retry_operation(operation, max_retries = 5) -> Union[str, List[str]]:
+def retry_operation(operation, max_retries = 5) -> str | list[str]:
     """Helper function to retry batch operations with exponential backoff.
 
     Args:
@@ -96,7 +125,7 @@ def retry_operation(operation, max_retries = 5) -> Union[str, List[str]]:
                 logger.error(LLM_ENDPOINT_FAILED)
                 return LLM_ENDPOINT_FAILED
 
-def retry_operation_sleep(operation, max_retries = 5) -> Union[str, List[str]]:
+def retry_operation_sleep(operation, max_retries = 5) -> str | list[str]:
     """Helper function to retry batch operations with exponential backoff.
 
     Args:
@@ -121,7 +150,6 @@ def retry_operation_sleep(operation, max_retries = 5) -> Union[str, List[str]]:
             return result
 
 def get_proposed_solution_cat(llm: ChatNVIDIA, app_data: ApplicationData, isolation:bool = False,attribution:bool = True,verbose:bool = True, directory: bool = False) -> str:
-
     """Function return category of the errors
 
     Args:
@@ -134,7 +162,7 @@ def get_proposed_solution_cat(llm: ChatNVIDIA, app_data: ApplicationData, isolat
     Returns:
         job resume-policy and cordon ambiguous nodes
     """
-    logger.info(f"Errors categorization started")
+    logger.info("Errors categorization started")
 
     # Create text for training started or not for LLM
     training_started_text = return_started_or_not_text(app_data.training_started)
@@ -177,7 +205,7 @@ def get_proposed_solution_cat(llm: ChatNVIDIA, app_data: ApplicationData, isolat
         hardware_score = result_dict.get('HARDWARE', 0)
         numerical_instability_score = result_dict.get('NUMERICAL INSTABILITY', 0)
 
-    if 'HARDWARE' in result_dict and (hardware_score >= HARDWARE_THR or (hardware_score + numerical_instability_score >= HARDWARE_THR and hardware_score >= 20)) or result_sol == LLM_ENDPOINT_FAILED:
+    if ('HARDWARE' in result_dict and (hardware_score >= HARDWARE_THR or (hardware_score + numerical_instability_score >= HARDWARE_THR and hardware_score >= 20))) or result_sol == LLM_ENDPOINT_FAILED:
 
         # identify the faulty node
         uniques, patterns = get_first_strings(app_data.application_errors_list_full)
@@ -208,7 +236,7 @@ def get_proposed_solution_cat(llm: ChatNVIDIA, app_data: ApplicationData, isolat
         # Provide resume policy
         result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose, directory)
 
-    logger.info(f"Errors categorization ended")
+    logger.info("Errors categorization ended")
     return result_sol
 
 def check_restart_or_stop(log_text: str) -> str:
@@ -231,8 +259,7 @@ def check_restart_or_stop(log_text: str) -> str:
     if restart_value is not None and stop_value is not None:
         bigger = "RESTART IMMEDIATE" if restart_value > stop_value else "STOP - DONT RESTART IMMEDIATE"
         return bigger
-    else:
-        return "RESTART IMMEDIATE"
+    return "RESTART IMMEDIATE"
 
 
 def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, app_data: ApplicationData, attribution: bool = True, verbose: bool = True, directory: bool = False) -> tuple[str, str, str]:
@@ -247,13 +274,13 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, app_data: Ap
     Returns:
         'RESTART IMMEDIATE' and 'STOP - DONT RESTART IMMEDIATE'
     """
-    logger.info(f"Policy suggestion started")
+    logger.info("Policy suggestion started")
 
     # Create the log based errors, iterations and stacktraces to LLM context size
     if directory == False:
-        application_log, flag_remove = compress_application_log_not_ordered_cut(app_data.application_errors_list_iteration, app_data.traceback_dict.copy(), app_data.training_started, CONTEXT_SIZE)
+        application_log, flag_remove = compress_application_log_ordered_cut(app_data.application_errors_list_iteration, app_data.traceback_dict.copy(), app_data.training_started, CONTEXT_SIZE)
     else:
-        application_log, flag_remove = compress_application_log_not_ordered_cut(app_data.application_errors_list_iteration,
+        application_log, flag_remove = compress_application_log_ordered_cut(app_data.application_errors_list_iteration,
                                                                             app_data.traceback_dict.copy(),
                                                                             app_data.training_started, CONTEXT_SIZE)
 
@@ -261,14 +288,12 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, app_data: Ap
     if end_iteration == True:
         if verbose == True:
             return "RESTART IMMEDIATE","The errors are not fatal","","", app_data.training_started
-        else:
-            return "RESTART IMMEDIATE", "", "", "", app_data.training_started
+        return "RESTART IMMEDIATE", "", "", "", app_data.training_started
     application_log = sanitize_log_text(application_log)
     if len(application_log)==0:
         if verbose == True:
             return "RESTART IMMEDIATE","The errors are not fatal","","", app_data.training_started
-        else:
-            return "RESTART IMMEDIATE", "", "", "", app_data.training_started
+        return "RESTART IMMEDIATE", "", "", "", app_data.training_started
 
     policies_dict = {}
 
@@ -286,7 +311,7 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, app_data: Ap
         policies_dict['Suggest to RESTART THE JOB IMMEDIATELY'] = suggest_restart_started
 
     # General instructions
-    if 'JOB STARTED' == app_data.training_started:
+    if app_data.training_started == 'JOB STARTED':
         if flag_remove == False:
             template_policy_instructions = template_policy_instructions_training_started
         else:
@@ -301,11 +326,11 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, app_data: Ap
     """
 
     started_flag = False
-    if 'JOB STARTED' == app_data.training_started:
+    if app_data.training_started == 'JOB STARTED':
         started_flag = True
 
     if started_flag == False:
-        template_policy_instructions += f"""
+        template_policy_instructions += """
 
         Additional information: The job training didn't start, the errors may be the reason for preventing the job training, take it in consideration when suggesting resume policy.
 
@@ -349,7 +374,7 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, app_data: Ap
                                                                             CONTEXT_SIZE)
         application_log_user_rec = sanitize_log_text(application_log_user_rec)
 
-        template_main_issue = f"""I will provide you text, find the main issue: 
+        template_main_issue = f"""I will provide you text, find the main issue:
                         This is the text: {justification}
                         Output:
                         Main issue from the logs: <main_issue>
@@ -412,13 +437,12 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, app_data: Ap
         if result_proposed_sol == LLM_ENDPOINT_FAILED:
             return LLM_ENDPOINT_FAILED, LLM_ENDPOINT_FAILED, app_data.training_started
 
-    logger.info(f"Policy suggestion ended")
+    logger.info("Policy suggestion ended")
 
     attribution_dict = extract_attribution_explanation(result_proposed_sol)
     if verbose == True:
         return result_sol.split("\n")[0],result_sol.split("\n")[1], attribution_dict['attribution'], attribution_dict['explanation'], app_data.training_started
-    else:
-        return result_sol.split("\n")[0], "", attribution_dict['attribution'], "", app_data.training_started
+    return result_sol.split("\n")[0], "", attribution_dict['attribution'], "", app_data.training_started
 
 def replace_number_with_rank(text: str) -> str:
     """Helper function to replace rank to node number
@@ -480,7 +504,7 @@ def categorize_errors(llm: ChatNVIDIA, unique_application_errors: list) -> list:
     Returns:
         List of hardware issues
     """
-    unique_application_errors_confidence = {key: 0 for key in unique_application_errors}
+    unique_application_errors_confidence = dict.fromkeys(unique_application_errors, 0)
 
     unique_application_errors_hw_regex = get_hardware_regex_errors(unique_application_errors)
     for error in unique_application_errors_hw_regex:
@@ -534,7 +558,7 @@ def categorize_memory_exhaustion(llm: ChatNVIDIA, unique_application_errors: lis
     Returns:
         List of hardware issues
     """
-    unique_application_errors_confidence = {key: 0 for key in unique_application_errors}
+    unique_application_errors_confidence = dict.fromkeys(unique_application_errors, 0)
 
     unique_application_errors_remain = [error for error in unique_application_errors]
 
@@ -614,7 +638,6 @@ def check_connection_issue(llm: ChatNVIDIA, unique_app_logs: list, unique_app_lo
     Returns:
         List connection issues nodes
     """
-
     unique_app_logs = [error for error in unique_app_logs if 'net/' in error.lower()]
     unique_app_logs_patterns = [error for error in unique_app_logs_patterns if 'net /' in error.lower()]
 
@@ -640,7 +663,7 @@ def check_connection_issue(llm: ChatNVIDIA, unique_app_logs: list, unique_app_lo
     if batch_answer == LLM_ENDPOINT_FAILED:
         batch_answer = []
 
-    def extract_confidence(log_line: str) -> Optional[int]:
+    def extract_confidence(log_line: str) -> int | None:
         """Helper function to extract confidence
 
         Args:
@@ -654,7 +677,7 @@ def check_connection_issue(llm: ChatNVIDIA, unique_app_logs: list, unique_app_lo
             return int(match.group(1))
         return None
 
-    def extract_nodes(log_line: str) -> Optional[list]:
+    def extract_nodes(log_line: str) -> list | None:
         """Function to extract nodes
 
         Args:
@@ -711,8 +734,7 @@ def check_connection_issue(llm: ChatNVIDIA, unique_app_logs: list, unique_app_lo
 
         return [error[0] for error in connection_issues_lines], connections_move
 
-    else:
-        return [], []
+    return [], []
 
 def get_networking_compute(llm: ChatNVIDIA, log_text: str) -> str:
     """Helper function to use LLM to categorize if the issue is compute or networking
@@ -724,7 +746,7 @@ def get_networking_compute(llm: ChatNVIDIA, log_text: str) -> str:
         networking or compute
     """
     template_compute_networking = template_compute_networking_prompt + f"""
-    These are log errors: 
+    These are log errors:
     "
     {log_text}
     "
@@ -762,7 +784,7 @@ def get_cordon_nodes(llm: ChatNVIDIA, app_data: ApplicationData, unique_applicat
     Returns:
         Ambiguous bad nodes
     """
-    logger.info(f"Nodes cordoning started")
+    logger.info("Nodes cordoning started")
 
     nodes_connections = []
 
@@ -773,7 +795,7 @@ def get_cordon_nodes(llm: ChatNVIDIA, app_data: ApplicationData, unique_applicat
     #batch_conf_mem = categorize_memory_exhaustion(llm, unique_application_errors)
 
     # Extract all the hardware errors >= 60 confidence
-    conf_pattern = dict(zip(patterns_errors, batch_conf))
+    conf_pattern = dict(zip(patterns_errors, batch_conf, strict=False))
 
 
     errors_list_hardware_patterns = [patterns_errors[i] for i in range(len(patterns_errors)) if
@@ -949,7 +971,7 @@ def get_cordon_nodes(llm: ChatNVIDIA, app_data: ApplicationData, unique_applicat
             return LLM_ENDPOINT_FAILED
 
         result_isolate_first = result_isolate
-        def parse_confidence(text: str) -> Optional[int]:
+        def parse_confidence(text: str) -> int | None:
             """Helper function to parse confidence
 
             Args:
@@ -998,7 +1020,7 @@ def get_cordon_nodes(llm: ChatNVIDIA, app_data: ApplicationData, unique_applicat
                         result_isolate = "TEMPORAL ISOLATION + RESTART\n"
                         for node in nodes_connections:
                             result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
-                        logger.info(f"Nodes cordoning ended")
+                        logger.info("Nodes cordoning ended")
                         return result_isolate
                     #else:
                     #    cordon_nodes = [key for key in nodes_connections.keys()]
@@ -1014,7 +1036,7 @@ def get_cordon_nodes(llm: ChatNVIDIA, app_data: ApplicationData, unique_applicat
 
                 return result_sol
             # Otherwise - provide confidence for cordoning per node
-            elif len(errors_list_hardware_full) > 0:
+            if len(errors_list_hardware_full) > 0:
 
                 cordon_node_global = cordon_node_global_1o1_template
 
@@ -1078,8 +1100,8 @@ def get_cordon_nodes(llm: ChatNVIDIA, app_data: ApplicationData, unique_applicat
                         justification = justification_match.group(1).strip() if justification_match else ""
 
                         # Create both dictionaries
-                        cordon_nodes = {node: confidence for node in nodes}
-                        cordon_justification = {node: justification for node in nodes}
+                        cordon_nodes = dict.fromkeys(nodes, confidence)
+                        cordon_justification = dict.fromkeys(nodes, justification)
 
                     else:
                         pattern = r"Node:\s*(\S+),.*?Justification:\s*([^\n]+)"
@@ -1129,8 +1151,8 @@ def get_cordon_nodes(llm: ChatNVIDIA, app_data: ApplicationData, unique_applicat
                         justification = justification_match.group(1).strip() if justification_match else ""
 
                         # Create both dictionaries
-                        cordon_nodes = {node: confidence for node in nodes}
-                        cordon_justification = {node: justification for node in nodes}
+                        cordon_nodes = dict.fromkeys(nodes, confidence)
+                        cordon_justification = dict.fromkeys(nodes, justification)
                     else:
                         pattern = r"Node:\s*(\S+),.*?Justification:\s*([^\n]+)"
                         matches = re.findall(pattern, result_isolate)
@@ -1153,7 +1175,7 @@ def get_cordon_nodes(llm: ChatNVIDIA, app_data: ApplicationData, unique_applicat
                         result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose, directory)
                         return result_sol
 
-                logger.info(f"Nodes cordoning ended")
+                logger.info("Nodes cordoning ended")
                 return result_isolate
         else:
             if len(nodes_connections)>0:
@@ -1167,7 +1189,7 @@ def get_cordon_nodes(llm: ChatNVIDIA, app_data: ApplicationData, unique_applicat
                     result_isolate = "TEMPORAL ISOLATION + RESTART\n"
                     for node in nodes_connections:
                         result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
-                    logger.info(f"Nodes cordoning ended")
+                    logger.info("Nodes cordoning ended")
                     return result_isolate
                 #else:
 
@@ -1187,10 +1209,9 @@ def get_cordon_nodes(llm: ChatNVIDIA, app_data: ApplicationData, unique_applicat
             if len(check_port_error_relation_text) > 0:
                 result_isolate = "TEMPORAL ISOLATION + RESTART\n"
                 result_isolate += node_to_rank(check_port_error_relation_text.strip())+", link down"
-                logger.info(f"Nodes cordoning ended")
+                logger.info("Nodes cordoning ended")
                 return result_isolate
-            else:
-                return "RESTART IMMEDIATE\nIntermittent issue"
+            return "RESTART IMMEDIATE\nIntermittent issue"
 
         result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose, directory)
         return result_sol

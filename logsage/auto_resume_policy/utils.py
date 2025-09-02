@@ -1,21 +1,20 @@
-import string, re
-
-from functools import lru_cache
 import ipaddress
-from typing import Tuple, List
-
-import pandas as pd
-import numpy as np
-
 import re
+import string
+from collections import Counter, defaultdict
+from functools import lru_cache
 
-from collections import defaultdict, Counter
+import numpy as np
+import pandas as pd
 
-from .consts import (
-    BENIGN_WORDS, ERROR_WORDS,
-    HARDWARE_WORDS, JOB_STARTED_NOT_DICT,
-    CONTEXT_SIZE, NOT_HARDWARE_WORDS
-) #.
+from logsage.auto_resume_policy.consts import (
+    BENIGN_WORDS,
+    CONTEXT_SIZE,
+    ERROR_WORDS,
+    HARDWARE_WORDS,
+    JOB_STARTED_NOT_DICT,
+    NOT_HARDWARE_WORDS,
+)  #.
 
 # Precompile regex patterns for better performance
 NUMBER_PATTERN = re.compile(r'\d+')
@@ -67,8 +66,7 @@ def replace_quoted_text_with_token(input_text: str) -> str:
 
 
 def add_spaces_around_punctuation(text: str) -> str:
-    """
-    Adds spaces around punctuation marks in the text.
+    """Adds spaces around punctuation marks in the text.
 
     Parameters:
     text (str): The input text to be modified.
@@ -85,8 +83,7 @@ def add_spaces_around_punctuation(text: str) -> str:
 
 
 def convert_long_words_to_special_token(text: str, special_token: str = "<LONG>") -> str:
-    """
-    Converts words longer than 10 characters in the text to a special token.
+    """Converts words longer than 10 characters in the text to a special token.
 
     Parameters:
     text (str): The input text to be converted.
@@ -100,8 +97,7 @@ def convert_long_words_to_special_token(text: str, special_token: str = "<LONG>"
 
 
 def convert_hex_to_special_token(text: str, special_token = "<HEX>") -> str:
-    """
-    Converts hexadecimal patterns in the text to a special token.
+    """Converts hexadecimal patterns in the text to a special token.
 
     Parameters:
     text (str): The input text to be modified.
@@ -114,7 +110,7 @@ def convert_hex_to_special_token(text: str, special_token = "<HEX>") -> str:
     modified_text = HEX_PATTERN.sub(special_token, text)
     return modified_text
 
-def create_batches(text_list: list, text_pattern_list: list, max_batch_length: int = 500) -> Tuple[List[str], List[str]]:
+def create_batches(text_list: list, text_pattern_list: list, max_batch_length: int = 500) -> tuple[list[str], list[str]]:
     """Helper function to return batches of logs
 
     Args:
@@ -149,7 +145,7 @@ def create_batches(text_list: list, text_pattern_list: list, max_batch_length: i
     return batches, batches_pattern
 
 
-def create_batches_long(text_list: str, text_pattern_list: str, max_batch_length: int = 500) -> Tuple[List[str], List[str]]:
+def create_batches_long(text_list: str, text_pattern_list: str, max_batch_length: int = 500) -> tuple[list[str], list[str]]:
     """Helper function to return batches of logs
 
     Args:
@@ -247,7 +243,6 @@ def extract_software_attribution(text: str) -> dict:
     Returns:
         dict of info
     """
-
     # Define regex patterns for Explanation and Categorize
     patterns = {
         'Explanation': r'Explanation:\s*(.*)(?=2. Categorization:)',
@@ -273,7 +268,6 @@ def extract_category_attribution(text: str) -> dict:
     Returns:
         dict of info
     """
-
     # Define regex patterns for Explanation and Categorize
     patterns = {
         'Categorization': r'Categorization:\s*(.*)'
@@ -394,7 +388,6 @@ def compress_application_log_2(errors_application_logs_full: list, compress_leng
     Returns:
         application log
     """
-
     # Step 1: Collect nodes for each pattern
     pattern_to_nodes = defaultdict(set)
 
@@ -487,7 +480,6 @@ def compress_application_log_ordered(errors_application_logs_full: list, traceba
     Returns:
         application log
     """
-
     mean_len = np.mean([len(error[0]) for error in errors_application_logs_full])
     global_amount_per_pattern = int(
         compress_length / len(pd.unique([error[1] for error in errors_application_logs_full])))
@@ -540,7 +532,6 @@ def check_errors_after_iterations(errors_application_logs_full: list) -> dict:
     Returns:
         dict of errors after iterations
     """
-
     dict_positions = {}
     for i in range(len(errors_application_logs_full)):
         if check_if_iteration(errors_application_logs_full[i][0]):
@@ -551,8 +542,7 @@ def check_errors_after_iterations(errors_application_logs_full: list) -> dict:
     if 'iteration' in dict_positions:
         iteration_value = dict_positions['iteration']
         return {k: v for k, v in dict_positions.items() if k != 'iteration' and v >= iteration_value}
-    else:
-        return {}
+    return {}
 
 def clean_text(text: str) -> list[str]:
     """Helper function to clean punctuation marks from text
@@ -563,7 +553,6 @@ def clean_text(text: str) -> list[str]:
     Returns:
         list of text after removing punctuation marks
     """
-
     # Lowercase and remove punctuation
     translator = str.maketrans("", "", string.punctuation)
     return text.translate(translator).lower().split()
@@ -652,7 +641,7 @@ def compress_application_log_ordered_cut(errors_application_logs_full: list, tra
 
     flag_remove = False
 
-    dict_error_pattern = dict(zip([error[0] for error in errors_application_logs_full], [error[1] for error in errors_application_logs_full]))
+    dict_error_pattern = dict(zip([error[0] for error in errors_application_logs_full], [error[1] for error in errors_application_logs_full], strict=False))
 
     mean_len = np.mean([len(error[0]) for error in errors_application_logs_full])
     global_amount_per_pattern = int(
@@ -718,9 +707,8 @@ def compress_application_log_ordered_cut(errors_application_logs_full: list, tra
             for i in range(len(result_log_0_lines)):  # Iterate from end to start
                 if check_if_iteration(result_log_0_lines[i]):
                     max_iter = i
-                else:
-                    if min_not_iter == -1 and result_log_0_lines[i] in errors_list:
-                        min_not_iter = i
+                elif min_not_iter == -1 and result_log_0_lines[i] in errors_list:
+                    min_not_iter = i
             if min_not_iter != -1 and max_iter != -1 and min_not_iter > max_iter:
                 result_log_0 = "\n".join(result_log_0_lines[min_not_iter:])
                 flag_remove = True
@@ -765,7 +753,6 @@ def compress_application_log_not_ordered_cut(errors_application_logs_full: list,
     Returns:
         application log
     """
-
     if started == "JOB STARTED":
         errors_application_logs_full_cutoff = remove_pre_cutoff_templates(errors_application_logs_full, 5)
         errors_application_logs_full = errors_application_logs_full_cutoff.copy()
@@ -826,10 +813,9 @@ def compress_application_log_ordered_user_rec(errors_application_logs_full: list
     Returns:
         application log
     """
-
     flag_remove = False
 
-    dict_error_pattern = dict(zip([error[0] for error in errors_application_logs_full], [error[1] for error in errors_application_logs_full]))
+    dict_error_pattern = dict(zip([error[0] for error in errors_application_logs_full], [error[1] for error in errors_application_logs_full], strict=False))
 
     mean_len = np.mean([len(error[0]) for error in errors_application_logs_full])
     global_amount_per_pattern = int(
@@ -895,9 +881,8 @@ def compress_application_log_ordered_user_rec(errors_application_logs_full: list
             for i in range(len(result_log_0_lines)):  # Iterate from end to start
                 if check_if_iteration(result_log_0_lines[i]):
                     max_iter = i
-                else:
-                    if min_not_iter == -1 and result_log_0_lines[i] in errors_list:
-                        min_not_iter = i
+                elif min_not_iter == -1 and result_log_0_lines[i] in errors_list:
+                    min_not_iter = i
             if min_not_iter != -1 and max_iter != -1 and min_not_iter > max_iter:
                 result_log_0 = "\n".join(result_log_0_lines[min_not_iter:])
                 flag_remove = True
@@ -925,7 +910,6 @@ def check_if_iteration(text: str) -> bool:
     Returns:
         True or False
     """
-
     # Change to regex + lower before
     text_lower = text.lower()
     if ('iter_speed' in text_lower and 'seconds per iteration | loss' in text_lower) or (
@@ -937,16 +921,15 @@ def check_if_iteration(text: str) -> bool:
             'iteration' in text_lower and 'hit counter' in text_lower and 'loss' in text_lower and 'time' in text_lower) or (
             'training steps' in text_lower and 'train_grad_norm' in text_lower and 'train_loss' in text_lower and 'train_consumed_samples' in text_lower) or (
             'iteration' in text_lower and '|' in text_lower and 'loss' in text_lower) or (
-            ('%|' in text_lower and '/' in text_lower and 'â' in text_lower and '[' in text_lower)) or (
-            ('loss' in text_lower and 'learning_rate' in text_lower and 'epoch' in text_lower)) or (
+            '%|' in text_lower and '/' in text_lower and 'â' in text_lower and '[' in text_lower) or (
+            'loss' in text_lower and 'learning_rate' in text_lower and 'epoch' in text_lower) or (
             ('training steps:' in text_lower and 'train_loss' in text_lower and 'train_consumed_samples' in text_lower) or (
             'TFLOP/s/device'.lower() in text_lower
     )
     ):
 
         return True
-    else:
-        return False
+    return False
 
 
 def check_order(logtext: str, text1: str, text2: str) -> bool:
@@ -965,7 +948,6 @@ def check_finished(app_log_full: str) -> str:
     Returns:
         True or False
     """
-
     if '[exiting program after' in app_log_full:
         print("[exiting program after exists")
         return 'yes - [exiting program after exists'
@@ -978,8 +960,7 @@ def check_finished(app_log_full: str) -> str:
     #    return 'yes - Done with training'
     if 'yotta' in app_log_full and app_log_full.split("\n")[-1]=='Finished':
         return 'yes - yotta Finished'
-    else:
-        return 'no'
+    return 'no'
 
 
 def remove_not_errors(errors_list: list) -> list:
@@ -991,7 +972,6 @@ def remove_not_errors(errors_list: list) -> list:
     Returns:
         errors_list after filtering
     """
-
     words = BENIGN_WORDS
 
     errors_list = [errors_list[i] for i in range(len(errors_list)) if
@@ -1008,7 +988,6 @@ def return_not_benign(errors: list) -> bool:
     Returns:
         errors_list after filtering
     """
-
     words = BENIGN_WORDS
 
     if not any(word in errors for word in words):
@@ -1029,8 +1008,7 @@ def node_to_rank(s: str) -> str:
     if match:
         number = int(match.group(1))*8
         return "ranks"+str(number)+"-"+str(number+7)
-    else:
-        return s
+    return s
 
 def get_regex_errors(errors_list: list) -> list:
     """Helper function to remain logs that are errors
@@ -1057,7 +1035,6 @@ def get_hardware_regex_errors(errors_list: list) -> list:
     Returns:
         errors_list after filtering
     """
-
     words = HARDWARE_WORDS
 
     errors_list_regex = [errors_list[i] for i in range(len(errors_list)) if
@@ -1074,7 +1051,6 @@ def get_not_hardware_regex_errors(errors_list: list) -> list:
     Returns:
         errors_list after filtering
     """
-
     words = NOT_HARDWARE_WORDS
 
     errors_list_regex = [errors_list[i] for i in range(len(errors_list)) if
@@ -1116,9 +1092,7 @@ def check_ip_type(value: str) -> bool:
     """
     try:
         ip_obj = ipaddress.ip_address(value)
-        if isinstance(ip_obj, ipaddress.IPv4Address):
-            return True
-        elif isinstance(ip_obj, ipaddress.IPv6Address):
+        if isinstance(ip_obj, ipaddress.IPv4Address) or isinstance(ip_obj, ipaddress.IPv6Address):
             return True
     except ValueError:
         return False
@@ -1132,7 +1106,6 @@ def check_less_three(list_nodes: list) -> bool:
     Returns:
         True or False
     """
-
     list_ips = [check_ip_type(node) for node in list_nodes]
     true_ips = sum(list_ips)
     if true_ips == 2 and len(list_nodes) == 4:
@@ -1194,8 +1167,7 @@ def prepare_log_for_llm(log_text: str, max_length: int = CONTEXT_SIZE//2) -> str
     return text[-max_length:] if len(text) > max_length else text
 
 def extract_attribution_explanation(text):
-    """
-    Extracts Attribution and Explanation from text.
+    """Extracts Attribution and Explanation from text.
     Returns a dictionary with 'attribution' and 'explanation' keys.
     """
     pattern = r"Attribution:\s*(.*?),\s*Explanation:\s*(.*)"
@@ -1205,10 +1177,9 @@ def extract_attribution_explanation(text):
             "attribution": match.group(1).strip(),
             "explanation": match.group(2).strip()
         }
-    else:
-        return {
-            "attribution": "",
-            "explanation": ""
-        }
+    return {
+        "attribution": "",
+        "explanation": ""
+    }
 
 

@@ -108,7 +108,7 @@ The system follows a modular architecture with these key components:
 1. Clone the repository:
 ```bash
 git clone https://gitlab-master.nvidia.com/helisha/auto-resume-policy.git
-cd auto-resume-policy
+cd auto_resume_policy
 ```
 
 2. Install the required packages:

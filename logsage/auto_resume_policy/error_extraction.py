@@ -6,38 +6,51 @@
 #  distribution of this software and related documentation without an express
 #  license agreement from NVIDIA CORPORATION is strictly prohibited.
 import logging
-import re, os
-from datetime import datetime, timedelta
-from typing import Union, List, Tuple, Any
+import os
+import re
 
 import pandas as pd
-
 from drain3.drain import Drain
-
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, PromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
-from .attribution_classes import LRUCache, ApplicationData #.
-from .consts import BATCH_WIDTH, LLM_ENDPOINT_FAILED, ENABLE_LLM_ERROR_EXTRACTION  # .
-from .prompts import template_app_error_extraction, \
-    template_app_error_extraction_validation, template_application_error_check #.
-from .utils import get_templating, check_if_iteration, remove_not_errors, \
-    get_regex_errors, create_batches_long, return_not_benign, check_finished, replace_quoted_text_with_token, \
-    add_spaces_around_punctuation, convert_hex_to_special_token, convert_long_words_to_special_token, \
-    convert_numbers_to_token, compress_application_log #.
+from logsage.auto_resume_policy.attribution_classes import ApplicationData, LRUCache  #.
+from logsage.auto_resume_policy.consts import (
+    BATCH_WIDTH,
+    LLM_ENDPOINT_FAILED,
+)
+from logsage.auto_resume_policy.prompts import (
+    template_app_error_extraction,
+    template_app_error_extraction_validation,  # .
+    template_application_crash_check,
+    template_application_error_check,
+)
+from logsage.auto_resume_policy.utils import (
+    add_spaces_around_punctuation,
+    check_finished,
+    check_if_iteration,
+    compress_application_log,
+    convert_hex_to_special_token,
+    convert_long_words_to_special_token,
+    convert_numbers_to_token,  #.
+    create_batches_long,
+    get_regex_errors,
+    get_templating,
+    remove_not_errors,
+    replace_quoted_text_with_token,
+    return_not_benign,
+)
 
 # setup uvicorn logger
 logger = logging.getLogger("uvicorn.error")
 
-import os
 import requests
-import time
+
 
 def get_llm_batch_answers(text_list, max_retries=5):
-    """
-    Sends a list of user messages to the LLM API with retry logic.
+    """Sends a list of user messages to the LLM API with retry logic.
     Each text is sent in a separate request.
     """
     url = "https://api.nvcf.nvidia.com"
@@ -74,7 +87,7 @@ def get_llm_batch_answers(text_list, max_retries=5):
 
     return results
 
-def retry_batch_operation(operation, max_retries=5) -> Union[str, List[str]]:
+def retry_batch_operation(operation, max_retries=5) -> str | list[str]:
     """Helper function to retry batch operations with exponential backoff.
 
     Args:
@@ -166,15 +179,15 @@ def get_texts_for_first_unique_cluster(texts: list, cluster_ids: list) -> list:
     unique_cluster_ids = set()
     result_texts = []
 
-    for text, cluster_id in zip(texts, cluster_ids):
+    for text, cluster_id in zip(texts, cluster_ids, strict=False):
         if cluster_id not in unique_cluster_ids:
             unique_cluster_ids.add(cluster_id)
             result_texts.append(text)
 
     return result_texts
 
-def create_drain_clusters(tm_text: list, tm_text_original: list) -> Tuple[
-    List[str], List[str], List[str], List[str], dict, dict]:
+def create_drain_clusters(tm_text: list, tm_text_original: list) -> tuple[
+    list[str], list[str], list[str], list[str], dict, dict]:
     """Helper function to return to use Drain3 for clustering
 
     Args:
@@ -202,8 +215,8 @@ def create_drain_clusters(tm_text: list, tm_text_original: list) -> Tuple[
     tm_text_cleaned = get_templating(tm_text)
     tm_text_pattern = tm_text_cleaned.copy()
     tm_text_short = [text[:BATCH_WIDTH] for text in tm_text]
-    dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern))
-    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern))
+    dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern, strict=False))
+    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
 
     cluster_template_dict = {}
     for i in range(len(tm_text_cleaned)):
@@ -215,8 +228,8 @@ def create_drain_clusters(tm_text: list, tm_text_original: list) -> Tuple[
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
 
-def create_drain_clusters_syslogs(tm_text: list, tm_text_original: list, syslogs_hostnames: list, syslogs_timestamp: list) -> Tuple[
-    List[str], List[str], List[str], List[str], dict, dict]:
+def create_drain_clusters_syslogs(tm_text: list, tm_text_original: list, syslogs_hostnames: list, syslogs_timestamp: list) -> tuple[
+    list[str], list[str], list[str], list[str], dict, dict]:
     """Helper function to return to use Drain3 for clustering
 
     Args:
@@ -244,8 +257,8 @@ def create_drain_clusters_syslogs(tm_text: list, tm_text_original: list, syslogs
     tm_text_cleaned = get_templating(tm_text)
     tm_text_pattern = tm_text_cleaned.copy()
     tm_text_short = [text[:BATCH_WIDTH] for text in tm_text]
-    dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern))
-    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern))
+    dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern, strict=False))
+    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
 
     cluster_template_dict = {}
     for i in range(len(tm_text_cleaned)):
@@ -260,13 +273,13 @@ def create_drain_clusters_syslogs(tm_text: list, tm_text_original: list, syslogs
 def return_relevant_lines(errors_list: list, stacktrace_lines: list) -> list:
     """Helper function to return the relevant stacktraces
 
-        Args:
-            errors_list: List errors
-            stacktrace_lines: Log lines
+    Args:
+        errors_list: List errors
+        stacktrace_lines: Log lines
 
-        Returns:
-            Stacktraces lines
-        """
+    Returns:
+        Stacktraces lines
+    """
     pattern = re.compile(r'^\d+: .+')
     return [line for line in stacktrace_lines if pattern.match(line) and extract_ranks([line])[0] in extract_ranks(errors_list)]
 
@@ -331,7 +344,7 @@ def add_rank_in_beginning(tm_text: list) -> list:
             new_lines.append(line)
     return new_lines
 
-def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCache,error_llm:bool=False) -> Tuple[List[str], List[str], List[str], List[str], str, List[str], dict, str]:
+def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCache,error_llm:bool=False) -> tuple[list[str], list[str], list[str], list[str], str, list[str], dict, str]:
     """Function returns application errors
 
     Args:
@@ -341,7 +354,6 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
     Returns:
         Errors log lines with dict of stacktraces
     """
-
     tm_text = [text.rstrip("\n") for text in tm_text]
     tm_text = [text.strip() for text in tm_text]
 
@@ -514,10 +526,8 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
             if 'CANCELLED AT' in error[0] and 'DUE TO NODE FAILURE' not in error[0]:
                 if len(slurmstepd_errors)>0:
                     continue
-                else:
-                    break
-            else:
-                unified_errors_list_temp.append(error)
+                break
+            unified_errors_list_temp.append(error)
         unified_errors_list_temp.append(error)
     unified_errors_list = unified_errors_list_temp
 
@@ -542,9 +552,9 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
             unified_errors_iteration.append((text, pattern, i))
             last_iteration_i = i
 
-    if training_started == 'JOB NOT STARTED':
-        crash_flag = check_crash(llm, "\n".join(tm_text_original)[-CONTEXT_SIZE:])
-        logger.info("Job crashed: " + crash_flag)
+    #if training_started == 'JOB NOT STARTED':
+    #    crash_flag = check_crash(llm, "\n".join(tm_text_original)[-CONTEXT_SIZE:])
+    #    logger.info("Job crashed: " + crash_flag)
 
     logger.info("Job status: "+training_started)
 
@@ -554,7 +564,7 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
     # Add traceback
     traceback_dict = return_stacktrace(unified_errors_list, last_iteration_i, tm_text_original)
 
-    logger.info(f"Error extraction ended")
+    logger.info("Error extraction ended")
 
     if 'yes' not in finished and 'yes' in error_flag:# and len(errors_list_regex)>0 and all("DUE TO TIME LIMIT" in line or ("CANCELLED AT" in line and 'DUE TO NODE FAILURE' not in line) for line in errors_list_regex)==False:
         return ApplicationData(application_errors_list_full = unified_errors_list,
@@ -564,17 +574,16 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
                                application_errors_list_iteration = unified_errors_iteration,
                                traceback_dict = traceback_dict,
                                training_started = training_started)
-    else:
-        return ApplicationData(application_errors_list_full = [],
-                               application_errors_list_unique = errors_list_unique,
-                               tm_text_unique = tm_text,
-                               finished = finished,
-                               application_errors_list_iteration = unified_errors_iteration,
-                               traceback_dict = traceback_dict,
-                               training_started = training_started)
+    return ApplicationData(application_errors_list_full = [],
+                           application_errors_list_unique = errors_list_unique,
+                           tm_text_unique = tm_text,
+                           finished = finished,
+                           application_errors_list_iteration = unified_errors_iteration,
+                           traceback_dict = traceback_dict,
+                           training_started = training_started)
 
 
-def return_application_errors_directory(llm: ChatNVIDIA, tm_texts: list, cache_dict: LRUCache,error_llm=False, directory=False) -> Tuple[List[str], List[str], List[str], List[str], str, List[str], dict, str]:
+def return_application_errors_directory(llm: ChatNVIDIA, tm_texts: list, cache_dict: LRUCache,error_llm=False, directory=False) -> tuple[list[str], list[str], list[str], list[str], str, list[str], dict, str]:
     """Function returns application errors
 
     Args:
@@ -584,7 +593,6 @@ def return_application_errors_directory(llm: ChatNVIDIA, tm_texts: list, cache_d
     Returns:
         Errors log lines with dict of stacktraces
     """
-
     tm_text = [item for sublist in tm_texts for item in sublist]
 
     tm_text = [text.rstrip("\n") for text in tm_text]
@@ -761,10 +769,8 @@ def return_application_errors_directory(llm: ChatNVIDIA, tm_texts: list, cache_d
             if 'CANCELLED AT' in error[0] and 'DUE TO NODE FAILURE' not in error[0]:
                 if len(slurmstepd_errors)>0:
                     continue
-                else:
-                    break
-            else:
-                unified_errors_list_temp.append(error)
+                break
+            unified_errors_list_temp.append(error)
         unified_errors_list_temp.append(error)
     unified_errors_list = unified_errors_list_temp
 
@@ -801,7 +807,7 @@ def return_application_errors_directory(llm: ChatNVIDIA, tm_texts: list, cache_d
     # Add traceback
     traceback_dict = return_stacktrace(unified_errors_list, last_iteration_i, tm_text_original)
 
-    logger.info(f"Error extraction ended")
+    logger.info("Error extraction ended")
 
     if 'yes' not in finished and 'yes' in error_flag:
         return ApplicationData(application_errors_list_full = unified_errors_list,
@@ -811,14 +817,13 @@ def return_application_errors_directory(llm: ChatNVIDIA, tm_texts: list, cache_d
                                application_errors_list_iteration = unified_errors_iteration,
                                traceback_dict = traceback_dict,
                                training_started = training_started)
-    else:
-        return ApplicationData(application_errors_list_full = [],
-                               application_errors_list_unique = errors_list_unique,
-                               tm_text_unique = tm_text,
-                               finished = finished,
-                               application_errors_list_iteration = unified_errors_iteration,
-                               traceback_dict = traceback_dict,
-                               training_started = training_started)
+    return ApplicationData(application_errors_list_full = [],
+                           application_errors_list_unique = errors_list_unique,
+                           tm_text_unique = tm_text,
+                           finished = finished,
+                           application_errors_list_iteration = unified_errors_iteration,
+                           traceback_dict = traceback_dict,
+                           training_started = training_started)
 
 def check_real_error(llm:ChatNVIDIA, application_errors_list_full_purified: list) -> str:
     """Function uses LLM to decide if the errors are real errors
@@ -833,7 +838,7 @@ def check_real_error(llm:ChatNVIDIA, application_errors_list_full_purified: list
     application_errors_log = application_log.replace("{", "[").replace("}", "]")
 
     template_application_error = template_application_error_check+f"""
-                    These are the log line: 
+                    These are the log line:
                     "
                     {application_errors_log}
                     "
@@ -862,7 +867,7 @@ def check_crash(llm:ChatNVIDIA, application_log: str) -> str:
     application_errors_log = application_log.replace("{", "[").replace("}", "]")
 
     template_application_error = template_application_crash_check+f"""
-                    These are the log lines: 
+                    These are the log lines:
                     "
                     {application_errors_log}
                     "

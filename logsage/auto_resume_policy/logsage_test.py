@@ -46,16 +46,15 @@ def analyze_job(filename):
     if len(app_data.application_errors_list_full)==0:
         print("Errors from application not found!")
         return [], "", "", "", "Not errors found"
-    else:
-        sol_time = time.time()
+    sol_time = time.time()
 
-        solution_cat_proposed, training_started, error_category = get_proposed_solution_cat(app_data.application_errors_list_full,
-                                                              [], tm_text, app_data.tm_text_unique, app_data.application_errors_list_iteration, app_data.traceback_dict)
+    solution_cat_proposed, training_started, error_category = get_proposed_solution_cat(app_data.application_errors_list_full,
+                                                          [], tm_text, app_data.tm_text_unique, app_data.application_errors_list_iteration, app_data.traceback_dict)
 
-        print("Sol Time: ", time.time() - sol_time)
-        print()
+    print("Sol Time: ", time.time() - sol_time)
+    print()
 
-        return app_data.application_errors_list_unique, solution_cat_proposed, training_started, error_category, app_data.finished
+    return app_data.application_errors_list_unique, solution_cat_proposed, training_started, error_category, app_data.finished
 
 import os
 
@@ -66,6 +65,7 @@ print(log_files)
 print(len(log_files))
 
 import random
+
 # Set the seed for reproducibility
 random.seed(42)
 
