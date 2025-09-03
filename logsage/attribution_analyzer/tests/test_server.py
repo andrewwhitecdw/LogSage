@@ -53,7 +53,7 @@ def mock_config():
         mock.LOKI_URL = "http://test-loki"
         mock.FAST_API_ROOT_PATH = ""
         mock.DEBUG = True
-        mock.NVIDIA_API_KEY = "test-key" # pragma: allowlist secret
+        mock.NVIDIA_API_KEY = "test-key"  # pragma: allowlist secret
         mock.CLUSTER_NAME_ID_MAP = {
             "cw-dfw": "draco-cw-DFW",
             "cw-pdx": "draco-cw-PDX",
