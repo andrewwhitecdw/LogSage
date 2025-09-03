@@ -1,4 +1,3 @@
-
 """Auto-Resume-Policy: Command-line interface for analyzing GPU cluster job logs.
 
 This tool analyzes log files from GPU cluster job failures, extracts error patterns,
