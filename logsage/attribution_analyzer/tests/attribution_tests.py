@@ -27,12 +27,10 @@ from attribution_analyzer.utils import (
 
 
 class TestLLMOutput(unittest.TestCase):
-
     # -------------- STOP tests -------------- #
 
     def test_auto_resume_disk_full(self):
         """Test if the resume-policy for disk-full"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -63,7 +61,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_cuda_multiprocessing(self):
         """Test if the resume-policy for cuda-multiprocessing"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -92,7 +89,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_checkpoint_exception(self):
         """Test if the resume-policy for checkpointing exception"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -130,7 +126,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_permission_error(self):
         """Test if the resume-policy for permission error"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -166,7 +161,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_pushrecv(self):
         """Test if the resume-policy for pushrecv"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -202,7 +196,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_data_loader_segmentation_fault(self):
         """Test if the resume-policy for segmentation fault"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -240,7 +233,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_connection_timeout(self):
         """Test if the resume-policy for connection timeout"""
-
         fake_llm = FakeListLLM(
             batch_responses=[],
             invoke_response=[
@@ -276,7 +268,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_nan(self):
         """Test the shuffling for nan"""
-
         fake_llm = FakeListLLM(
             batch_responses=[["80", "0", "20"], [], ["Confidence: 0, Nodes:"]],
             invoke_response=[
@@ -317,7 +308,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_ibv_modify_qp(self):
         """Test the shuffling for ibv_modify_qp"""
-
         fake_llm = FakeListLLM(
             batch_responses=[
                 ["80", "80", "80", "0", "80", "20", "20", "80", "80", "20", "80", "80", "80", "30", "0", "0"],
@@ -372,7 +362,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_cuda_error(self):
         """Test the shuffling for cuda error"""
-
         fake_llm = FakeListLLM(
             batch_responses=[["80", "10"], ["no"], ["Confidence: 0, Nodes:"]],
             invoke_response=[
@@ -415,7 +404,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_error_not_found(self):
         """Test when the log doesn't contain errors - application_errors_list_unique have to be empty"""
-
         fake_llm = FakeListLLM(batch_responses=[["no"], []], invoke_response=[])
 
         cache_dict = LRUCache(1_000_000)
@@ -439,7 +427,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_errors_found(self):
         """Test when the log contains errors - identifies all the errors"""
-
         fake_llm = FakeListLLM(batch_responses=[["yes"], ["yes", "yes", "yes"]], invoke_response=["yes"])
 
         cache_dict = LRUCache(1_000_000)
@@ -472,7 +459,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_batches_split(self):
         """Test the batching function"""
-
         log_lines = [
             "51: pool1-0299:714596:722744 [3] transport/net_ib.cc:2174 NCCL WARN NET/IB: Got completion from peer 10.49.195.145<49876> with status=12 opcode=129 len=24000 vendor err 129 (Recv) localGid ::ffff:192.168.50.115 remoteGids::ffff:192.168.51.145 hca mlx5_7",
             "51: [rank51]:[E ProcessGroupNCCL.cpp:1385] [PG 2 Rank 6] NCCL watchdog thread terminated with exception: NCCL error: remote process exited or there was a network error, NCCL version 2.23.3",
@@ -499,7 +485,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_hardware(self):
         """Test the ambiguous hardware lines"""
-
         fake_llm = FakeListLLM(batch_responses=[["80", "80", "80", "80"]], invoke_response=["""80"""])
 
         log_lines = [
@@ -517,7 +502,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_not_hardware(self):
         """Test not hardware lines"""
-
         fake_llm = FakeListLLM(batch_responses=[["0", "0", "0", "0", "0", "0", "0", "0", "0"]], invoke_response=[])
 
         log_lines = [
@@ -591,7 +575,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_e2e_stop(self):
         """Test e2e a stop case - jobid: 332148"""
-
         fake_llm = FakeListLLM(
             batch_responses=[["yes"], ["yes", "yes", "yes", "yes"]],
             invoke_response=[
@@ -650,7 +633,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_e2e_restart(self):
         """Test e2e a restart case - jobid: 258966"""
-
         fake_llm = FakeListLLM(
             batch_responses=[["20", "20"]],
             invoke_response=[
@@ -696,7 +678,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_e2e_shuffling_completion_error(self):
         """Test e2e a restart case - jobid: 1520670"""
-
         fake_llm = FakeListLLM(
             batch_responses=[
                 ["no", "no", "no"],
@@ -749,7 +730,6 @@ networking: 80'""",
 
     def test_e2e_not_errors(self):
         """Test e2e a log without errors - return 'Errors not found' as attribution"""
-
         fake_llm = FakeListLLM(batch_responses=[["no"], []], invoke_response=[])
 
         tm_text = [

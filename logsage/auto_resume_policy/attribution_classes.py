@@ -5,7 +5,6 @@ from pydantic import BaseModel
 
 
 class LRUCache:
-
     def __init__(self, capacity):
         self.cache = OrderedDict()
         self.capacity = capacity
@@ -25,13 +24,22 @@ class LRUCache:
     def length(self):
         return len(self.cache)
 
-
     def print(self):
         for key, value in self.cache.items():
             print(f"{key}: {value}")
 
+
 class ApplicationData:
-    def __init__(self,application_errors_list_full, application_errors_list_unique, tm_text_unique, finished, application_errors_list_iteration, traceback_dict, training_started):
+    def __init__(
+        self,
+        application_errors_list_full,
+        application_errors_list_unique,
+        tm_text_unique,
+        finished,
+        application_errors_list_iteration,
+        traceback_dict,
+        training_started,
+    ):
         self.application_errors_list_full = application_errors_list_full
         self.application_errors_list_unique = application_errors_list_unique
         self.tm_text_unique = tm_text_unique
@@ -39,6 +47,7 @@ class ApplicationData:
         self.application_errors_list_iteration = application_errors_list_iteration
         self.traceback_dict = traceback_dict
         self.training_started = training_started
+
 
 class ErrorAttribution(BaseModel):
     application_errors_full: list = []
@@ -49,6 +58,7 @@ class ErrorAttribution(BaseModel):
     auto_resume_verbose: str
     attribution: str
     attribution_verbose: str
+
 
 class ErrorAttributionWithJobId(BaseModel):
     application_errors_full: list = []
@@ -61,13 +71,16 @@ class ErrorAttributionWithJobId(BaseModel):
     attribution_verbose: str
     job_id: str
 
+
 class JobLogsResult(BaseModel):
     job_id: int
     cluster_name: str
     log_lines: list = []
 
+
 class AppLogs(BaseModel):
     lines: list = []
+
 
 class ADILog(BaseModel):
     data: list = []
@@ -93,6 +106,7 @@ class LogsRequest(BaseModel):
 class NewAttributionRequest(BaseModel):
     job_id: str
 
+
 class FakeListLLM(Runnable):
     def __init__(self, batch_responses, invoke_response):
         self._batch_responses = batch_responses
@@ -111,5 +125,3 @@ class FakeListLLM(Runnable):
         response = self._invoke_response[self._invoke_stage]
         self._invoke_stage += 1
         return response
-
-

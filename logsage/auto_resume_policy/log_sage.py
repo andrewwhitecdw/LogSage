@@ -24,7 +24,7 @@ from logsage.auto_resume_policy.consts import llm_model
 from logsage.auto_resume_policy.error_attribution import get_proposed_solution_cat
 from logsage.auto_resume_policy.error_extraction import return_application_errors
 
-#llm_model = "nvdev/workload-efficiency/llama-3.1-70b-instruct-deterministic"
+# llm_model = "nvdev/workload-efficiency/llama-3.1-70b-instruct-deterministic"
 llm_function_id = "https://api.nvcf.nvidia.com/v2/nvcf/pexec/functions/8e04ee4f-53a5-4a39-85bd-fd40e635e799"
 
 # setup uvicorn logger
@@ -40,6 +40,7 @@ cache_dict = LRUCache(1_000_000)
 logs_dict: dict[str, list[str]] = {}
 attributionid_jobid_dict: dict[str, str] = {}
 
+
 # App configuration
 class Config:
     ATTRIBUTION = True
@@ -48,16 +49,19 @@ class Config:
     ISOLATION = True
     NVIDIA_API_KEY: str = os.environ.get("NVIDIA_API_KEY", "")
 
+
 config = Config()
+
 
 def get_llm():
     """Get cached LLM instance."""
-    #return ChatNVIDIA(model=llm_model,endpoint=llm_function_id,api_key=os.getenv("NVIDIA_API_KEY"),temperature = 0.0,top_p = 1,max_tokens = 50000)#ChatNVIDIA(model=consts.llm_model, api_key=os.getenv("NVAPI_KEY"), top_p=1, top_k=1, temperature=0, seed=0)
-    return ChatNVIDIA(model=llm_model, api_key=config.NVIDIA_API_KEY, temperature=0.0,
-                      top_p=1,
-                      max_tokens=50000)  # ChatNVIDIA(model=consts.llm_model, api_key=os.getenv("NVAPI_KEY"), top_p=1, top_k=1, temperature=0, seed=0)
+    # return ChatNVIDIA(model=llm_model,endpoint=llm_function_id,api_key=os.getenv("NVIDIA_API_KEY"),temperature = 0.0,top_p = 1,max_tokens = 50000)#ChatNVIDIA(model=consts.llm_model, api_key=os.getenv("NVAPI_KEY"), top_p=1, top_k=1, temperature=0, seed=0)
+    return ChatNVIDIA(
+        model=llm_model, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000
+    )  # ChatNVIDIA(model=consts.llm_model, api_key=os.getenv("NVAPI_KEY"), top_p=1, top_k=1, temperature=0, seed=0)
 
-def get_attribution_from_file(log_path,error_llm,isolation,attribution,verbose):
+
+def get_attribution_from_file(log_path, error_llm, isolation, attribution, verbose):
     """Function to return application logs errors and resume policy
 
     Args:
@@ -72,32 +76,32 @@ def get_attribution_from_file(log_path,error_llm,isolation,attribution,verbose):
     llm = get_llm()
 
     attribution_output = {}
-    attribution_output['attribution'] = {}
+    attribution_output["attribution"] = {}
     logger.error("Error extraction started")
 
-    with open(log_path, encoding='latin-1') as f:
+    with open(log_path, encoding="latin-1") as f:
         log_lines = f.readlines()
 
-    app_data = return_application_errors(
-        llm, log_lines, cache_dict,error_llm)
+    app_data = return_application_errors(llm, log_lines, cache_dict, error_llm)
     application_errors_full = [error[0] for error in app_data.application_errors_list_full]
 
     if len(app_data.application_errors_list_full) == 0:
         logger.info("Error not found")
         return ErrorAttribution(
-        application_errors_full=[],
-        application_errors_unique=app_data.application_errors_list_unique,
-        syslogs_errors_full=[],
-        syslogs_errors_unique=[],
-        auto_resume="",
-        auto_resume_verbose="",
-        attribution="",
-        attribution_verbose=""
-    )
+            application_errors_full=[],
+            application_errors_unique=app_data.application_errors_list_unique,
+            syslogs_errors_full=[],
+            syslogs_errors_unique=[],
+            auto_resume="",
+            auto_resume_verbose="",
+            attribution="",
+            attribution_verbose="",
+        )
     logger.info("Policy suggestion started")
     print("------------- Error attribution started -------------")
-    auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = get_proposed_solution_cat(
-        llm, app_data,isolation,attribution,verbose)
+    auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
+        get_proposed_solution_cat(llm, app_data, isolation, attribution, verbose)
+    )
 
     logger.info(auto_resume_output)
 
@@ -110,9 +114,10 @@ def get_attribution_from_file(log_path,error_llm,isolation,attribution,verbose):
         syslogs_errors_unique=[],
         auto_resume=auto_resume_output,
         auto_resume_verbose=auto_resume_verbose,
-        attribution = attribution_output,
-        attribution_verbose = attribution_verbose
+        attribution=attribution_output,
+        attribution_verbose=attribution_verbose,
     )
+
 
 def get_attribution_from_directory(directory_path):
     """Process all .txt log files in the given directory to extract application errors and resume policy.
@@ -132,7 +137,7 @@ def get_attribution_from_directory(directory_path):
     import glob
 
     # Get all files matching pattern log_<rank>.txt
-    log_files = glob.glob(directory_path+"/log_*.txt")
+    log_files = glob.glob(directory_path + "/log_*.txt")
     log_lines = []
     for file_path in log_files:
         logger.error(f"Processing file: {file_path}")
@@ -152,7 +157,6 @@ def get_attribution_from_directory(directory_path):
 
             logger.error(f"Error extraction started for: {filename}")
 
-
         except Exception as e:
             logger.error(f"Failed to process {filename}: {e}")
             output[filename] = f"Error: {e!s}"
@@ -164,16 +168,15 @@ def get_attribution_from_directory(directory_path):
     if len(app_data.application_errors_list_full) == 0:
         logger.info("Error not found")
         return ErrorAttribution(
-        application_errors_full=[],
-        application_errors_unique=app_data.application_errors_list_unique,
-        syslogs_errors_full=[],
-        syslogs_errors_unique=[],
-        attribution=""
-    )
+            application_errors_full=[],
+            application_errors_unique=app_data.application_errors_list_unique,
+            syslogs_errors_full=[],
+            syslogs_errors_unique=[],
+            attribution="",
+        )
     logger.info("Policy suggestion started")
     print("------------- Error attribution started -------------")
-    solution_cat_proposed, training_started = get_proposed_solution_cat(
-        llm, app_data, directory)
+    solution_cat_proposed, training_started = get_proposed_solution_cat(llm, app_data, directory)
 
     logger.info(solution_cat_proposed)
 
@@ -186,6 +189,7 @@ def get_attribution_from_directory(directory_path):
         syslogs_errors_unique=[],
         attribution=solution_cat_proposed,
     )
+
 
 def get_attribution_from_logs(
     llm: ChatNVIDIA, log_lines: list[str], syslogs_lines: list[str], participated_hosts: list[str]
@@ -207,8 +211,7 @@ def get_attribution_from_logs(
     try:
         logger.info("Starting job processing")
 
-        app_data = return_application_errors(
-            llm, log_lines, cache_dict, config.ERROR_LLM)
+        app_data = return_application_errors(llm, log_lines, cache_dict, config.ERROR_LLM)
         application_errors_full = [error[0] for error in app_data.application_errors_list_full]
 
         if len(app_data.application_errors_list_full) == 0:
@@ -221,12 +224,13 @@ def get_attribution_from_logs(
                 auto_resume="Errors not found",
                 auto_resume_verbose="",
                 attribution="",
-                attribution_verbose=""
+                attribution_verbose="",
             )
         logger.info("Policy suggestion started")
         print("------------- Error attribution started -------------")
-        auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = get_proposed_solution_cat(
-            llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
+        auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
+            get_proposed_solution_cat(llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
+        )
 
         logger.info(auto_resume_output)
 
@@ -240,12 +244,13 @@ def get_attribution_from_logs(
             auto_resume=auto_resume_output,
             auto_resume_verbose=auto_resume_verbose,
             attribution=attribution_output,
-            attribution_verbose=attribution_verbose
+            attribution_verbose=attribution_verbose,
         )
 
     except Exception as e:
         logger.error(f"Error in attribution analysis: {e!s}")
         raise
+
 
 def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) -> ErrorAttributionWithJobId:
     """Get error attribution from attribution ID.
@@ -271,9 +276,8 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
                 auto_resume="Bad jobid",
                 auto_resume_verbose="Bad jobid",
                 attribution="Bad jobid",
-                attribution_verbose="Bad jobid"
+                attribution_verbose="Bad jobid",
             )
-
 
         logger.info(f"Processing attribution ID: {attribution_id}")
         log_lines = logs_dict[attribution_id]
@@ -283,8 +287,7 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
         logs_dict.pop(attribution_id, None)
         attributionid_jobid_dict.pop(attribution_id, None)
 
-        app_data = return_application_errors(
-            llm, log_lines, cache_dict, config.ERROR_LLM)
+        app_data = return_application_errors(llm, log_lines, cache_dict, config.ERROR_LLM)
         application_errors_full = [error[0] for error in app_data.application_errors_list_full]
 
         if not application_errors_full:
@@ -303,22 +306,23 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
 
         # Get solution category and attribution
         logger.info("Getting policy suggestions")
-        auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = get_proposed_solution_cat(
-            llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
+        auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
+            get_proposed_solution_cat(llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
+        )
 
         logger.info(f"Policy suggestion: {auto_resume_output}")
 
         return ErrorAttributionWithJobId(
-        application_errors_full=application_errors_full,
-        application_errors_unique=app_data.application_errors_list_unique,
-        syslogs_errors_full=[],
-        syslogs_errors_unique=[],
-        auto_resume=auto_resume_output,
-        auto_resume_verbose=auto_resume_verbose,
-        attribution=attribution_output,
-        attribution_verbose=attribution_verbose,
-        job_id=job_id
-    )
+            application_errors_full=application_errors_full,
+            application_errors_unique=app_data.application_errors_list_unique,
+            syslogs_errors_full=[],
+            syslogs_errors_unique=[],
+            auto_resume=auto_resume_output,
+            auto_resume_verbose=auto_resume_verbose,
+            attribution=attribution_output,
+            attribution_verbose=attribution_verbose,
+            job_id=job_id,
+        )
 
     except Exception as e:
         logger.error(f"Error in attribution analysis: {e!s}")
@@ -386,7 +390,6 @@ import argparse
 
 
 def main():
-
     # NVRx params:
     # ATTRIBUTION = False
     # VERBOSE = False
@@ -412,8 +415,9 @@ def main():
         args.verbose,
     )
 
+
 if __name__ == "__main__":
-    #main()
+    # main()
 
     ATTRIBUTION = True
     VERBOSE = False
@@ -422,6 +426,10 @@ if __name__ == "__main__":
 
     attribution = get_attribution_from_file(
         "/Users/helisha/Documents/nvidia_projects/thermal_poc/12B_hybrid_20T_phase1_5208251_date_25-08-23_time_11-53-31.log",
-        ERROR_LLM, ISOLATION, ATTRIBUTION, VERBOSE)
+        ERROR_LLM,
+        ISOLATION,
+        ATTRIBUTION,
+        VERBOSE,
+    )
 
     print()

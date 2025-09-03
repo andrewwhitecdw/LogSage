@@ -6,14 +6,10 @@
 #  distribution of this software and related documentation without an express
 #  license agreement from NVIDIA CORPORATION is strictly prohibited.
 import logging
-import re, os
-from datetime import datetime, timedelta
-from typing import Union, List, Tuple, Any
+import re
 
 import pandas as pd
-
 from drain3.drain import Drain
-
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, PromptTemplate
 from langchain_core.runnables import RunnablePassthrough
@@ -21,17 +17,32 @@ from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
 from attribution_analyzer.attribution_classes import LRUCache
 from attribution_analyzer.consts import BATCH_WIDTH, LLM_ENDPOINT_FAILED
-from attribution_analyzer.prompts import template_app_error_extraction, \
-    template_app_error_extraction_validation, template_application_error_check
-from attribution_analyzer.utils import get_templating, check_if_iteration, remove_not_errors, \
-    get_regex_errors, create_batches_long, return_not_benign, check_finished, replace_quoted_text_with_token, \
-    add_spaces_around_punctuation, convert_hex_to_special_token, convert_long_words_to_special_token, \
-    convert_numbers_to_token, compress_application_log
+from attribution_analyzer.prompts import (
+    template_app_error_extraction,
+    template_app_error_extraction_validation,
+    template_application_error_check,
+)
+from attribution_analyzer.utils import (
+    add_spaces_around_punctuation,
+    check_finished,
+    check_if_iteration,
+    compress_application_log,
+    convert_hex_to_special_token,
+    convert_long_words_to_special_token,
+    convert_numbers_to_token,
+    create_batches_long,
+    get_regex_errors,
+    get_templating,
+    remove_not_errors,
+    replace_quoted_text_with_token,
+    return_not_benign,
+)
 
 # setup uvicorn logger
 logger = logging.getLogger("uvicorn.error")
 
-def retry_batch_operation(operation, max_retries=5) -> Union[str, List[str]]:
+
+def retry_batch_operation(operation, max_retries=5) -> str | list[str]:
     """Helper function to retry batch operations with exponential backoff.
 
     Args:
@@ -53,6 +64,7 @@ def retry_batch_operation(operation, max_retries=5) -> Union[str, List[str]]:
                 logger.error(LLM_ENDPOINT_FAILED)
                 return []
 
+
 def extract_ranks(lines: list) -> list:
     """Helper function to extract the rank
 
@@ -63,7 +75,7 @@ def extract_ranks(lines: list) -> list:
         List of ranks
     """
     numbers = set()
-    pattern = re.compile(r'^(?:\[rank)?(\d+)]?:')
+    pattern = re.compile(r"^(?:\[rank)?(\d+)]?:")
 
     for line in lines:
         match = pattern.match(line)
@@ -71,6 +83,7 @@ def extract_ranks(lines: list) -> list:
             numbers.add(int(match.group(1)))
 
     return list(numbers)
+
 
 def extract_numbers(lines: list) -> list:
     """Helper function to extract the rank
@@ -82,7 +95,7 @@ def extract_numbers(lines: list) -> list:
         List of ranks
     """
     numbers = set()
-    pattern = re.compile(r'^(?:\[rank)?(\d+)]?:')
+    pattern = re.compile(r"^(?:\[rank)?(\d+)]?:")
 
     for line in lines:
         match = pattern.match(line)
@@ -102,7 +115,7 @@ def replace_number_with_rank(text: str) -> str:
         text after replacement
     """
     text = text.strip()
-    match = re.match(r'^(\d+):', text)
+    match = re.match(r"^(\d+):", text)
     if match:
         number = int(match.group(1))
         new_prefix = f"node{number // 8}"
@@ -123,15 +136,17 @@ def get_texts_for_first_unique_cluster(texts: list, cluster_ids: list) -> list:
     unique_cluster_ids = set()
     result_texts = []
 
-    for text, cluster_id in zip(texts, cluster_ids):
+    for text, cluster_id in zip(texts, cluster_ids, strict=False):
         if cluster_id not in unique_cluster_ids:
             unique_cluster_ids.add(cluster_id)
             result_texts.append(text)
 
     return result_texts
 
-def create_drain_clusters(tm_text: list, tm_text_original: list) -> Tuple[
-    List[str], List[str], List[str], List[str], dict, dict]:
+
+def create_drain_clusters(
+    tm_text: list, tm_text_original: list
+) -> tuple[list[str], list[str], list[str], list[str], dict, dict]:
     """Helper function to return to use Drain3 for clustering
 
     Args:
@@ -159,8 +174,8 @@ def create_drain_clusters(tm_text: list, tm_text_original: list) -> Tuple[
     tm_text_cleaned = get_templating(tm_text)
     tm_text_pattern = tm_text_cleaned.copy()
     tm_text_short = [text[:BATCH_WIDTH] for text in tm_text]
-    dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern))
-    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern))
+    dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern, strict=False))
+    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
 
     cluster_template_dict = {}
     for i in range(len(tm_text_cleaned)):
@@ -172,8 +187,10 @@ def create_drain_clusters(tm_text: list, tm_text_original: list) -> Tuple[
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
 
-def create_drain_clusters_syslogs(tm_text: list, tm_text_original: list, syslogs_hostnames: list, syslogs_timestamp: list) -> Tuple[
-    List[str], List[str], List[str], List[str], dict, dict]:
+
+def create_drain_clusters_syslogs(
+    tm_text: list, tm_text_original: list, syslogs_hostnames: list, syslogs_timestamp: list
+) -> tuple[list[str], list[str], list[str], list[str], dict, dict]:
     """Helper function to return to use Drain3 for clustering
 
     Args:
@@ -201,8 +218,8 @@ def create_drain_clusters_syslogs(tm_text: list, tm_text_original: list, syslogs
     tm_text_cleaned = get_templating(tm_text)
     tm_text_pattern = tm_text_cleaned.copy()
     tm_text_short = [text[:BATCH_WIDTH] for text in tm_text]
-    dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern))
-    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern))
+    dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern, strict=False))
+    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
 
     cluster_template_dict = {}
     for i in range(len(tm_text_cleaned)):
@@ -213,19 +230,25 @@ def create_drain_clusters_syslogs(tm_text: list, tm_text_original: list, syslogs
         tm_text_pattern_original.append(cluster_template_dict[clusters[i]])
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
+
 
 def return_relevant_lines(errors_list: list, stacktrace_lines: list) -> list:
     """Helper function to return the relevant stacktraces
 
-        Args:
-            errors_list: List errors
-            stacktrace_lines: Log lines
+    Args:
+        errors_list: List errors
+        stacktrace_lines: Log lines
 
-        Returns:
-            Stacktraces lines
-        """
-    pattern = re.compile(r'^\d+: .+')
-    return [line for line in stacktrace_lines if pattern.match(line) and extract_ranks([line])[0] in extract_ranks(errors_list)]
+    Returns:
+        Stacktraces lines
+    """
+    pattern = re.compile(r"^\d+: .+")
+    return [
+        line
+        for line in stacktrace_lines
+        if pattern.match(line) and extract_ranks([line])[0] in extract_ranks(errors_list)
+    ]
+
 
 def return_stacktrace(unified_errors_list: list, last_iteration_i: int, tm_text_original: list) -> dict:
     """Helper function to return the stacktraces
@@ -253,19 +276,25 @@ def return_stacktrace(unified_errors_list: list, last_iteration_i: int, tm_text_
     traceback_dict = {}
     for error in errors_nodes_amount:
         if len(errors_nodes_amount[error]) > 0 and len(errors_nodes_amount[error]) < 4:
-            traceback_dict[error] = return_relevant_lines(errors_nodes[error],tm_text_original[errors_nodes_location[error] - 20:errors_nodes_location[error]])
+            traceback_dict[error] = return_relevant_lines(
+                errors_nodes[error], tm_text_original[errors_nodes_location[error] - 20 : errors_nodes_location[error]]
+            )
     error_patterns_after_iteration = []
-    if last_iteration_i!=-1:
+    if last_iteration_i != -1:
         for error in unified_errors_list:
-            if error[2]>last_iteration_i:
-                error_patterns_after_iteration.append((error[0],error[1],error[2]))
+            if error[2] > last_iteration_i:
+                error_patterns_after_iteration.append((error[0], error[1], error[2]))
     else:
         for error in unified_errors_list:
-            error_patterns_after_iteration.append((error[0],error[1],error[2]))
-    if len(pd.unique([error[1] for error in error_patterns_after_iteration]))==1:
-        traceback_dict[error_patterns_after_iteration[0][1]] = return_relevant_lines([error[0] for error in error_patterns_after_iteration],tm_text_original[error_patterns_after_iteration[0][2] - 20:error_patterns_after_iteration[0][2]])
+            error_patterns_after_iteration.append((error[0], error[1], error[2]))
+    if len(pd.unique([error[1] for error in error_patterns_after_iteration])) == 1:
+        traceback_dict[error_patterns_after_iteration[0][1]] = return_relevant_lines(
+            [error[0] for error in error_patterns_after_iteration],
+            tm_text_original[error_patterns_after_iteration[0][2] - 20 : error_patterns_after_iteration[0][2]],
+        )
 
     return traceback_dict
+
 
 def add_rank_in_beginning(tm_text: list) -> list:
     """Helper function to add rank in the beginning of the line
@@ -288,7 +317,10 @@ def add_rank_in_beginning(tm_text: list) -> list:
             new_lines.append(line)
     return new_lines
 
-def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCache, file_path="") -> Tuple[List[str], List[str], List[str], List[str], str, List[str], dict, str]:
+
+def return_application_errors(
+    llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCache, file_path=""
+) -> tuple[list[str], list[str], list[str], list[str], str, list[str], dict, str]:
     """Function returns application errors
 
     Args:
@@ -304,10 +336,12 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
     tm_text = add_rank_in_beginning(tm_text)
 
     tm_text = [
-        line for line in tm_text if line.replace(" ", "").strip() and
-                                    not re.fullmatch(r"\d+:", line.replace(" ", "").strip()) and
-                                    not re.fullmatch(r"[^\w\s]+", line.replace(" ", "").strip()) and
-                                    not re.fullmatch(r"\d+:[^\w\s]+", line.replace(" ", "").strip())
+        line
+        for line in tm_text
+        if line.replace(" ", "").strip()
+        and not re.fullmatch(r"\d+:", line.replace(" ", "").strip())
+        and not re.fullmatch(r"[^\w\s]+", line.replace(" ", "").strip())
+        and not re.fullmatch(r"\d+:[^\w\s]+", line.replace(" ", "").strip())
     ]
 
     # If iteration started - remove all the logs before
@@ -324,8 +358,9 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
     tm_text_original = tm_text.copy()
 
     # Create templates to "unique" logs
-    tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long = create_drain_clusters(
-        tm_text, tm_text_original)
+    tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long = (
+        create_drain_clusters(tm_text, tm_text_original)
+    )
 
     logger.info(f"Number of unique lines {len(tm_text)}")
     logger.info(f"Number of lines in cache {cache_dict.length()}")
@@ -335,11 +370,17 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
 
     errors_list_regex = get_regex_errors(tm_text_benign_error)
 
-    tm_text_template_remain = [tm_text_pattern[i] for i in range(len(tm_text_pattern)) if
-                               tm_text[i] not in errors_list_regex and tm_text[i] in tm_text_benign_error]
+    tm_text_template_remain = [
+        tm_text_pattern[i]
+        for i in range(len(tm_text_pattern))
+        if tm_text[i] not in errors_list_regex and tm_text[i] in tm_text_benign_error
+    ]
 
-    tm_text_remain = [tm_text[i] for i in range(len(tm_text)) if
-                      tm_text[i] not in errors_list_regex and tm_text[i] in tm_text_benign_error]
+    tm_text_remain = [
+        tm_text[i]
+        for i in range(len(tm_text))
+        if tm_text[i] not in errors_list_regex and tm_text[i] in tm_text_benign_error
+    ]
 
     error_list_cache = []
     error_list_cache_raw = []
@@ -347,41 +388,39 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
 
     # Find errors based cache
     for i, text_pattern in enumerate(tm_text_template_remain):
-        if cache_dict.get(text_pattern) != -1 and cache_dict.get(text_pattern) == 'yes':
+        if cache_dict.get(text_pattern) != -1 and cache_dict.get(text_pattern) == "yes":
             error_list_cache.append(text_pattern)
             error_list_cache_raw.append(tm_text_remain[i])
-        elif cache_dict.get(text_pattern) != -1 and cache_dict.get(text_pattern) == 'no':
+        elif cache_dict.get(text_pattern) != -1 and cache_dict.get(text_pattern) == "no":
             benign_list_cache.append(text_pattern)
 
     # Unknown logs - check by LLM
-    tm_text_llm_pattern = [tm_text_template_remain[i] for i in range(len(tm_text_template_remain)) if
-                           tm_text_template_remain[i] not in error_list_cache and tm_text_template_remain[
-                               i] not in benign_list_cache]
-    tm_text_llm = [tm_text_remain[i] for i in range(len(tm_text_remain)) if
-                   tm_text_template_remain[i] not in error_list_cache and tm_text_template_remain[
-                       i] not in benign_list_cache]
+    tm_text_llm_pattern = [
+        tm_text_template_remain[i]
+        for i in range(len(tm_text_template_remain))
+        if tm_text_template_remain[i] not in error_list_cache and tm_text_template_remain[i] not in benign_list_cache
+    ]
+    tm_text_llm = [
+        tm_text_remain[i]
+        for i in range(len(tm_text_remain))
+        if tm_text_template_remain[i] not in error_list_cache and tm_text_template_remain[i] not in benign_list_cache
+    ]
 
     error_list_batch = []
     batch_list = []
 
     # Create batches for errors extraction based LLM
     if len(tm_text_llm) > 0:
-        batch_list, batch_list_pattern, batch_list_long = create_batches_long(tm_text_llm, tm_text_llm_pattern,
-                                                                              max_batch_length=BATCH_WIDTH)
+        batch_list, batch_list_pattern, batch_list_long = create_batches_long(
+            tm_text_llm, tm_text_llm_pattern, max_batch_length=BATCH_WIDTH
+        )
 
         prompt = ChatPromptTemplate.from_template(template_app_error_extraction)
 
-        application_llm_error_extraction = (
-                {"question": RunnablePassthrough()}
-                | prompt
-                | llm
-                | StrOutputParser()
-        )
+        application_llm_error_extraction = {"question": RunnablePassthrough()} | prompt | llm | StrOutputParser()
 
         # First error extraction
-        batch_answer = retry_batch_operation(
-            lambda: application_llm_error_extraction.batch(batch_list)
-        )
+        batch_answer = retry_batch_operation(lambda: application_llm_error_extraction.batch(batch_list))
         if len(batch_list) != 0 and len(batch_answer) == 0:
             logger.error(LLM_ENDPOINT_FAILED)
 
@@ -390,58 +429,58 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
         errors_list_long = []
         batch_answer_tmp = []
         for i, answer in enumerate(batch_answer):
-            if 'yes' in answer.lower():
+            if "yes" in answer.lower():
                 batch_answer_tmp.append(batch_list[i])
-                batch_errors = [line for line in batch_list[i].split('\n') if line.strip()]
+                batch_errors = [line for line in batch_list[i].split("\n") if line.strip()]
                 errors_list.extend(batch_errors)
-                errors_list_long.extend([line for line in batch_list_long[i].split('\n') if line.strip()])
+                errors_list_long.extend([line for line in batch_list_long[i].split("\n") if line.strip()])
             else:
-                batch_benign_pattern = [line for line in batch_list_pattern[i].split('\n') if line.strip()]
+                batch_benign_pattern = [line for line in batch_list_pattern[i].split("\n") if line.strip()]
                 for benign_pattern in batch_benign_pattern:
-                    cache_dict.put(benign_pattern,'no')
+                    cache_dict.put(benign_pattern, "no")
 
         errors_list = [error for error in errors_list if len(error) > 3]
 
         # Error extraction based LLM
         prompt = ChatPromptTemplate.from_template(template_app_error_extraction_validation)
         application_llm_error_extraction_validation = (
-                {"question": RunnablePassthrough()}
-                | prompt
-                | llm
-                | StrOutputParser()
+            {"question": RunnablePassthrough()} | prompt | llm | StrOutputParser()
         )
 
         # Validate errors
-        batch_answer = retry_batch_operation(
-            lambda: application_llm_error_extraction_validation.batch(errors_list)
-        )
+        batch_answer = retry_batch_operation(lambda: application_llm_error_extraction_validation.batch(errors_list))
         if len(errors_list) != 0 and len(batch_answer) == 0:
             logger.error(LLM_ENDPOINT_FAILED)
 
-        error_list_batch = [errors_list[i] for i in range(len(errors_list)) if
-                            'yes' in batch_answer[i].lower()]
-        benign_list_pattern_cache = [dict_text_pattern[errors_list[i]] for i in range(len(errors_list)) if
-                                     'no' in batch_answer[i].lower()]
+        error_list_batch = [errors_list[i] for i in range(len(errors_list)) if "yes" in batch_answer[i].lower()]
+        benign_list_pattern_cache = [
+            dict_text_pattern[errors_list[i]] for i in range(len(errors_list)) if "no" in batch_answer[i].lower()
+        ]
 
-        errors_list_pattern_cache = [dict_text_pattern[errors_list[i]] for i in range(len(errors_list)) if
-                                     'yes' in batch_answer[i].lower()]
+        errors_list_pattern_cache = [
+            dict_text_pattern[errors_list[i]] for i in range(len(errors_list)) if "yes" in batch_answer[i].lower()
+        ]
 
         for error_pattern in errors_list_pattern_cache:
-            cache_dict.put(error_pattern,'yes')
+            cache_dict.put(error_pattern, "yes")
 
         for benign_pattern in benign_list_pattern_cache:
-            cache_dict.put(benign_pattern,'no')
+            cache_dict.put(benign_pattern, "no")
 
     # Errors from regex, cache and LLM
-    errors_list = [error_full[i] for i in range(len(error_full)) if
-                   error_full[i] in error_list_batch or error_full[i] in errors_list_regex or error_full[
-                       i] in error_list_cache_raw]
+    errors_list = [
+        error_full[i]
+        for i in range(len(error_full))
+        if error_full[i] in error_list_batch
+        or error_full[i] in errors_list_regex
+        or error_full[i] in error_list_cache_raw
+    ]
 
     errors_list_unique = errors_list.copy()
 
     if len(errors_list_unique) == 0:
         logger.info("No errors found in any batch")
-        return [], [], [], tm_text, "no errors", [], {}, 'no'
+        return [], [], [], tm_text, "no errors", [], {}, "no"
 
     errors_list_pattern = [dict_text_pattern_long[errors_list_unique[i]] for i in range(len(errors_list_unique))]
 
@@ -451,36 +490,34 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
         if tm_text_pattern_original[l] in errors_list_pattern and return_not_benign(tm_text_original[l]):
             unified_errors_list.append((tm_text_original[l], tm_text_pattern_original[l], l))
 
-    finished = 'no'
+    finished = "no"
 
     # Analyze the logs based slurm logs
     unified_errors_list_temp = []
     for error in unified_errors_list:
-        if 'slurmstepd' in error[0]:
-            if 'nvml' in error[0].lower() or 'oom_kill' in error[0].lower():
+        if "slurmstepd" in error[0]:
+            if "nvml" in error[0].lower() or "oom_kill" in error[0].lower():
                 unified_errors_list_temp.append(error)
-            if 'DUE TO TIME LIMIT' in error[0]:
-                finished = 'yes - DUE TO TIME LIMIT'
+            if "DUE TO TIME LIMIT" in error[0]:
+                finished = "yes - DUE TO TIME LIMIT"
                 break
-            else:
-                break
+            break
         unified_errors_list_temp.append(error)
     unified_errors_list = unified_errors_list_temp
 
     error_flag = check_real_error(llm, unified_errors_list)
 
     app_log_full = "\n\n".join(tm_text)
-    if 'no' in finished:
+    if "no" in finished:
         finished = check_finished(app_log_full)
 
     # Add all the logs that are an indication for iteration
     unified_errors_iteration = unified_errors_list.copy()
-    training_started = 'JOB NOT STARTED'
+    training_started = "JOB NOT STARTED"
     last_iteration_i = -1
     for i, text in enumerate(tm_text_original):
-
         if check_if_iteration(text):
-            training_started = 'JOB STARTED'
+            training_started = "JOB STARTED"
             pattern = replace_quoted_text_with_token(text)
             pattern = add_spaces_around_punctuation(pattern)
             pattern = convert_hex_to_special_token(pattern)
@@ -489,7 +526,7 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
             unified_errors_iteration.append((text, pattern, i))
             last_iteration_i = i
 
-    logger.info("Job status: "+training_started)
+    logger.info("Job status: " + training_started)
 
     unified_errors_list = sorted(unified_errors_list, key=lambda x: x[2])
     unified_errors_iteration = sorted(unified_errors_iteration, key=lambda x: x[2])
@@ -497,14 +534,32 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
     # Add traceback
     traceback_dict = return_stacktrace(unified_errors_list, last_iteration_i, tm_text_original)
 
-    logger.info(f"Error extraction ended")
+    logger.info("Error extraction ended")
 
-    if 'yes' in error_flag:
-        return unified_errors_list, errors_list_unique, batch_list, tm_text, finished, unified_errors_iteration, traceback_dict, training_started
-    else:
-        return [], errors_list_unique, batch_list, tm_text, finished, unified_errors_iteration, traceback_dict, training_started
+    if "yes" in error_flag:
+        return (
+            unified_errors_list,
+            errors_list_unique,
+            batch_list,
+            tm_text,
+            finished,
+            unified_errors_iteration,
+            traceback_dict,
+            training_started,
+        )
+    return (
+        [],
+        errors_list_unique,
+        batch_list,
+        tm_text,
+        finished,
+        unified_errors_iteration,
+        traceback_dict,
+        training_started,
+    )
 
-def check_real_error(llm:ChatNVIDIA, application_errors_list_full_purified: list) -> str:
+
+def check_real_error(llm: ChatNVIDIA, application_errors_list_full_purified: list) -> str:
     """Function uses LLM to decide if the errors are real errors
 
     Args:
@@ -516,19 +571,22 @@ def check_real_error(llm:ChatNVIDIA, application_errors_list_full_purified: list
     application_log = compress_application_log(application_errors_list_full_purified)
     application_errors_log = application_log.replace("{", "[").replace("}", "]")
 
-    template_application_error = template_application_error_check+f"""
+    template_application_error = (
+        template_application_error_check
+        + f"""
                     These are the log line: 
                     "
                     {application_errors_log}
                     "
                     """
+    )
     prompt_application = PromptTemplate.from_template(template_application_error)
 
     application_app = (
-            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-            | prompt_application
-            | llm
-            | StrOutputParser()
+        {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
+        | prompt_application
+        | llm
+        | StrOutputParser()
     )
     result_app_error = application_app.invoke(template_application_error)
 

@@ -23,6 +23,6 @@ images:
   attribution-analyzer:
     image: ${REGISTRY_PREFIX}/attribution-analyzer
     tags:
-      - 'devspace-${GITLAB_USERNAME}-${devspace.git.commit}-#####'
+      - "devspace-${GITLAB_USERNAME}-${devspace.git.commit}-#####"
     dockerfile: ./Dockerfile
     context: ".."

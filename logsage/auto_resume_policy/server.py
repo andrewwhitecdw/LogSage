@@ -179,7 +179,6 @@ def post_logs(logs_request: LogsRequest) -> AppLogsLen:
         raise HTTPException(status_code=400, detail="Invalid log stream format")
 
     try:
-
         log_messages = []
         for entry in log_stream_json:
             for value in entry.get("values", []):

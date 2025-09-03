@@ -5,7 +5,6 @@ from pydantic import BaseModel
 
 
 class LRUCache:
-
     def __init__(self, capacity):
         self.cache = OrderedDict()
         self.capacity = capacity
@@ -13,9 +12,8 @@ class LRUCache:
     def get(self, key):
         if key not in self.cache:
             return -1
-        else:
-            self.cache.move_to_end(key)
-            return self.cache[key]
+        self.cache.move_to_end(key)
+        return self.cache[key]
 
     def put(self, key, value):
         self.cache[key] = value

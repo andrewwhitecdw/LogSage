@@ -175,7 +175,7 @@ This have to be the structure of your answer:
 This is the application error: {question}
 """
 
-template_application_error_check = f"""You will get log line of training workloads application, return if the lines are error or not, if it's error return 'yes', if not return 'no'. You have to be sure about your answer.
+template_application_error_check = """You will get log line of training workloads application, return if the lines are error or not, if it's error return 'yes', if not return 'no'. You have to be sure about your answer.
 If you don't see content of error you must return 'no'.
 Don't add additional information, don't add header or footer.
 
@@ -185,7 +185,7 @@ You answer have to be 'yes' or 'no'.
 
 """
 
-template_hardware_category_prompt = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each category of errors. 
+template_hardware_category_prompt = """You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each category of errors. 
 
     Instructions for categorization:
 
@@ -219,7 +219,7 @@ template_hardware_category_prompt = f"""You are expert on application logs, you 
 
     """
 
-template_policy_instructions_training_started = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job.
+template_policy_instructions_training_started = """You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job.
         We have to decide if to restart immediately the job or not, suggest to: 'RESTART THE JOB IMMEDIATELY' or 'NOT RESTART THE JOB IMMEDIATELY'
 
             Instructions for policy suggestion:
@@ -250,7 +250,7 @@ template_policy_instructions_training_started = f"""You are expert on applicatio
 
         """
 
-template_policy_instructions_training_started_cut = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job.
+template_policy_instructions_training_started_cut = """You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job.
         We have to decide if to restart immediately the job or not, suggest to: 'RESTART THE JOB IMMEDIATELY' or 'NOT RESTART THE JOB IMMEDIATELY'
 
             Instructions for policy suggestion:
@@ -280,7 +280,7 @@ template_policy_instructions_training_started_cut = f"""You are expert on applic
 
         """
 
-template_policy_instructions_training_not_started = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job. 
+template_policy_instructions_training_not_started = """You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job. 
         We have to decide if to restart immediately the job or not, suggest to: 'RESTART THE JOB IMMEDIATELY' or 'NOT RESTART THE JOB IMMEDIATELY'
 
                     Instructions for policy suggestion:
@@ -307,7 +307,7 @@ template_policy_instructions_training_not_started = f"""You are expert on applic
 
                 """
 
-template_policy_instructions_output_format = f"""Additional instruction:
+template_policy_instructions_output_format = """Additional instruction:
     Give confidence level for each policy, the sum of the confidences have to be 100.
 
     This have to be the structure of your answer, without adding additional information:
@@ -320,7 +320,7 @@ template_policy_instructions_output_format = f"""Additional instruction:
 
     """
 
-template_compute_networking_prompt = f"""Identify if the errors are related to the 'compute' or 'networking'. Provide confidence level of being related to compute or networking.
+template_compute_networking_prompt = """Identify if the errors are related to the 'compute' or 'networking'. Provide confidence level of being related to compute or networking.
     The summary of the confidences have to be equal to 100.
     You have to not add footer or header, don't add additional information.
 
@@ -331,7 +331,7 @@ template_compute_networking_prompt = f"""Identify if the errors are related to t
 
     """
 
-cordon_node_global_template = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, based on that provides a confidence level for recommending if to cordon (make them unschedulable) nodes or not.
+cordon_node_global_template = """You are expert on application logs, you will get errors that are related to a job running by several nodes, based on that provides a confidence level for recommending if to cordon (make them unschedulable) nodes or not.
 
         Instructions to cordon the nodes:
         1. If you are identifying hardware failures related to the nodes, recommend to cordon the nodes (nodes are identified by name or IP).
@@ -380,7 +380,7 @@ cordon_node_global_template = f"""You are expert on application logs, you will g
 
         """
 
-cordon_node_global_1o1_template = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, based on that provides a confidence level for recommending if to cordon (make them unschedulable) nodes or not.
+cordon_node_global_1o1_template = """You are expert on application logs, you will get errors that are related to a job running by several nodes, based on that provides a confidence level for recommending if to cordon (make them unschedulable) nodes or not.
 
                 Instructions to cordon the nodes:
                 1. If you are identifying hardware failures related to the nodes, recommend to cordon the nodes (nodes are identified by name or IP).
@@ -502,7 +502,7 @@ suggest_restart_started = """
             13. If you are identifying "corrupted size vs. prev_size while consolidating", "Aborted", "double free or corruption", Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
             """
 
-proposed_solution_text  = """
+proposed_solution_text = """
 You are expert on application logs, you will get errors that are related to a training job, provide unified explanation how to resolve the issues.
 Ignore errors that are not relevant. Ignore errors that are not the cause of the failure. If possible suggest configuration parameters to solve the issue.
 Increasing the NCCL timeout parameter is less important - if do you want to recommend about that, use it if just if you don't have other recommendations. Don't mention that in cases that it's not relevant.

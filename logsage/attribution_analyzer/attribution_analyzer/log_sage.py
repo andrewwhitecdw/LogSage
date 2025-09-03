@@ -8,7 +8,6 @@
 
 import logging
 import uuid
-from typing import Dict, List, Optional, Tuple
 
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
@@ -28,12 +27,12 @@ logger = logging.getLogger(__name__)
 
 # Initialize caches and dictionaries
 cache_dict = LRUCache(1_000_000)
-logs_dict: Dict[str, List[str]] = {}
-attributionid_jobid_dict: Dict[str, str] = {}
+logs_dict: dict[str, list[str]] = {}
+attributionid_jobid_dict: dict[str, str] = {}
 
 
 def get_attribution_from_logs(
-    llm: ChatNVIDIA, log_lines: List[str], syslogs_lines: List[str], participated_hosts: List[str]
+    llm: ChatNVIDIA, log_lines: list[str], syslogs_lines: list[str], participated_hosts: list[str]
 ) -> ErrorAttribution:
     """Extract error attribution from application logs.
 
@@ -97,7 +96,7 @@ def get_attribution_from_logs(
         )
 
     except Exception as e:
-        logger.error(f"Error in attribution analysis: {str(e)}")
+        logger.error(f"Error in attribution analysis: {e!s}")
         raise
 
 
@@ -181,7 +180,7 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
         )
 
     except Exception as e:
-        logger.error(f"Error in attribution analysis: {str(e)}")
+        logger.error(f"Error in attribution analysis: {e!s}")
         raise
 
 
@@ -209,7 +208,7 @@ def generate_attribution_id(job_id: str) -> AttributionID:
         return attribution_id_obj
 
     except Exception as e:
-        logger.error(f"Error generating attribution ID: {str(e)}")
+        logger.error(f"Error generating attribution ID: {e!s}")
         raise
 
 
@@ -238,5 +237,5 @@ def append_logs(attribution_id: str, app_logs: AppLogs) -> AppLogsLen:
         return AppLogsLen(lines_len=len(app_log.lines))
 
     except Exception as e:
-        logger.error(f"Error appending logs: {str(e)}")
+        logger.error(f"Error appending logs: {e!s}")
         raise

@@ -1,6 +1,5 @@
 # __init__.py
-"""
-Project: logsage
+"""Project: logsage
 Author: Haim Elisha
 """
 

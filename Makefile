@@ -74,7 +74,7 @@ install:
 	@git config core.editor "vim"
 	@poetry config --local virtualenvs.create true
 	@poetry config --local virtualenvs.in-project true
-	@$(MAKE) configure-repos
+	# @$(MAKE) configure-repos
 	@poetry lock
 	@poetry install --with dev --all-extras
 	@poetry run pre-commit install --hook-type pre-commit --hook-type pre-push

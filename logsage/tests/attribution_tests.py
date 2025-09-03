@@ -27,7 +27,6 @@ from logsage.auto_resume_policy.utils import (
 
 
 class TestLLMOutput(unittest.TestCase):
-
     # -------------- STOP tests -------------- #
 
     def test_auto_resume_disk_full(self):
@@ -56,16 +55,20 @@ class TestLLMOutput(unittest.TestCase):
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
 
-        app_data = ApplicationData(application_errors_list_full=[],
-                        application_errors_list_unique=[],
-                        tm_text_unique="",
-                        finished=False,
-                        application_errors_list_iteration=application_errors_list_iteration,
-                        traceback_dict={},
-                        training_started=training_started)
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
 
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, app_data,
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], True)
@@ -94,16 +97,20 @@ class TestLLMOutput(unittest.TestCase):
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
 
-        app_data = ApplicationData(application_errors_list_full=[],
-                                   application_errors_list_unique=[],
-                                   tm_text_unique="",
-                                   finished=False,
-                                   application_errors_list_iteration=application_errors_list_iteration,
-                                   traceback_dict={},
-                                   training_started=training_started)
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
 
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, app_data,
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], True)
@@ -141,16 +148,20 @@ class TestLLMOutput(unittest.TestCase):
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
 
-        app_data = ApplicationData(application_errors_list_full=[],
-                                   application_errors_list_unique=[],
-                                   tm_text_unique="",
-                                   finished=False,
-                                   application_errors_list_iteration=application_errors_list_iteration,
-                                   traceback_dict={},
-                                   training_started=training_started)
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
 
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, app_data,
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], True)
@@ -184,16 +195,20 @@ class TestLLMOutput(unittest.TestCase):
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
 
-        app_data = ApplicationData(application_errors_list_full=[],
-                                   application_errors_list_unique=[],
-                                   tm_text_unique="",
-                                   finished=False,
-                                   application_errors_list_iteration=application_errors_list_iteration,
-                                   traceback_dict={},
-                                   training_started=training_started)
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
 
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, app_data,
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], True)
@@ -231,16 +246,20 @@ class TestLLMOutput(unittest.TestCase):
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
 
-        app_data = ApplicationData(application_errors_list_full=[],
-                                   application_errors_list_unique=[],
-                                   tm_text_unique="",
-                                   finished=False,
-                                   application_errors_list_iteration=application_errors_list_iteration,
-                                   traceback_dict={},
-                                   training_started=training_started)
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
 
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, app_data,
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], False)
@@ -279,16 +298,20 @@ class TestLLMOutput(unittest.TestCase):
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
 
-        app_data = ApplicationData(application_errors_list_full=[],
-                                   application_errors_list_unique=[],
-                                   tm_text_unique="",
-                                   finished=False,
-                                   application_errors_list_iteration=application_errors_list_iteration,
-                                   traceback_dict={},
-                                   training_started=training_started)
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
 
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, app_data,
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], False)
@@ -325,16 +348,20 @@ class TestLLMOutput(unittest.TestCase):
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
 
-        app_data = ApplicationData(application_errors_list_full=[],
-                                   application_errors_list_unique=[],
-                                   tm_text_unique="",
-                                   finished=False,
-                                   application_errors_list_iteration=application_errors_list_iteration,
-                                   traceback_dict={},
-                                   training_started=training_started)
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
 
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, app_data,
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], False)
@@ -381,13 +408,15 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
         uniques, patterns = get_first_strings(application_errors_list_iteration)
         # Find cordon nodes
-        app_data = ApplicationData(application_errors_list_full=application_errors_list_iteration,
-                                   application_errors_list_unique=uniques,
-                                   tm_text_unique="",
-                                   finished=False,
-                                   application_errors_list_iteration=application_errors_list_iteration,
-                                   traceback_dict={},
-                                   training_started=training_started)
+        app_data = ApplicationData(
+            application_errors_list_full=application_errors_list_iteration,
+            application_errors_list_unique=uniques,
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
 
         result = get_cordon_nodes(
             fake_llm,
@@ -431,13 +460,15 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
         uniques, patterns = get_first_strings(application_errors_list_iteration)
         # Find cordon nodes
-        app_data = ApplicationData(application_errors_list_full=application_errors_list_iteration,
-                                   application_errors_list_unique=uniques,
-                                   tm_text_unique="",
-                                   finished=False,
-                                   application_errors_list_iteration=application_errors_list_iteration,
-                                   traceback_dict={},
-                                   training_started=training_started)
+        app_data = ApplicationData(
+            application_errors_list_full=application_errors_list_iteration,
+            application_errors_list_unique=uniques,
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
 
         result = get_cordon_nodes(
             fake_llm,

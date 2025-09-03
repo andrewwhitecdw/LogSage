@@ -1,9 +1,6 @@
-from typing import List
 from unittest.mock import Mock, patch
 
 import pytest
-from langchain_nvidia_ai_endpoints import ChatNVIDIA
-
 from attribution_analyzer.attribution_classes import (
     AppLogs,
     AppLogsLen,
@@ -19,6 +16,7 @@ from attribution_analyzer.log_sage import (
     get_attribution_from_logs,
     logs_dict,
 )
+from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
 # Test data
 MOCK_JOB_ID = "12345"

@@ -6,10 +6,10 @@
 #  distribution of this software and related documentation without an express
 #  license agreement from NVIDIA CORPORATION is strictly prohibited.
 
-import logging, re, time, os
-
+import logging
+import re
+import time
 from collections import defaultdict
-from typing import Optional, Union, List
 
 import pandas as pd
 from langchain_core.output_parsers import StrOutputParser
@@ -17,26 +17,50 @@ from langchain_core.prompts import ChatPromptTemplate, PromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
-from attribution_analyzer.consts import LLM_ENDPOINT_FAILED, CONTEXT_SIZE, HARDWARE_THR, \
-    POLICIES
-from attribution_analyzer.prompts import template_hardware_category_prompt, \
-    suggest_not_restart_not_started, suggest_not_restart_started, suggest_restart_not_started, suggest_restart_started, \
-    template_policy_instructions_training_started, template_policy_instructions_training_started_cut, \
-    template_policy_instructions_training_not_started, template_policy_instructions_output_format, \
-    template_app_error_cat, template_port_error, template_connection_issue, template_compute_networking_prompt, \
-    cordon_node_global_template, cordon_node_global_1o1_template, proposed_solution_text
-from attribution_analyzer.utils import return_started_or_not_text, compress_application_log, \
-    prepare_log_for_llm, compress_application_log_ordered_cut, sanitize_log_text, get_hardware_regex_errors, \
-    add_spaces_around_punctuation, convert_hex_to_special_token, convert_long_words_to_special_token, \
-    convert_numbers_to_token, compress_application_log_2, check_less_three, node_to_rank, \
-    compress_application_log_ordered_user_rec, get_not_hardware_regex_errors, check_if_iteration
+from attribution_analyzer.consts import CONTEXT_SIZE, HARDWARE_THR, LLM_ENDPOINT_FAILED, POLICIES
+from attribution_analyzer.prompts import (
+    cordon_node_global_1o1_template,
+    cordon_node_global_template,
+    proposed_solution_text,
+    suggest_not_restart_not_started,
+    suggest_not_restart_started,
+    suggest_restart_not_started,
+    suggest_restart_started,
+    template_app_error_cat,
+    template_compute_networking_prompt,
+    template_connection_issue,
+    template_hardware_category_prompt,
+    template_policy_instructions_output_format,
+    template_policy_instructions_training_not_started,
+    template_policy_instructions_training_started,
+    template_policy_instructions_training_started_cut,
+    template_port_error,
+)
+from attribution_analyzer.utils import (
+    add_spaces_around_punctuation,
+    check_if_iteration,
+    check_less_three,
+    compress_application_log,
+    compress_application_log_2,
+    compress_application_log_ordered_cut,
+    compress_application_log_ordered_user_rec,
+    convert_hex_to_special_token,
+    convert_long_words_to_special_token,
+    convert_numbers_to_token,
+    get_hardware_regex_errors,
+    get_not_hardware_regex_errors,
+    node_to_rank,
+    prepare_log_for_llm,
+    return_started_or_not_text,
+    sanitize_log_text,
+)
 
 # setup uvicorn logger
 logger = logging.getLogger("uvicorn.error")
 
+
 def check_end_iteration(application_log):
-    """
-    Check if log ends with iteration line
+    """Check if log ends with iteration line
 
     Args:
         text (str): application log
@@ -49,9 +73,9 @@ def check_end_iteration(application_log):
     all_iteration = all(check_if_iteration(line) for line in application_log_lines)
     return all_iteration
 
+
 def parse_text_to_dict(text: str) -> dict:
-    """
-    Parses a formatted text into a dictionary.
+    """Parses a formatted text into a dictionary.
 
     Args:
         text (str): The input text containing key-value pairs.
@@ -62,6 +86,7 @@ def parse_text_to_dict(text: str) -> dict:
     pattern = r"'(.*?)':\s*(\d+)"  # Regex pattern to extract key-value pairs
     parsed_dict = {match[0]: int(match[1]) for match in re.findall(pattern, text)}
     return parsed_dict
+
 
 def get_first_strings(tuples_list: list) -> tuple[list, list]:
     """Helper function returns error lines and patterns
@@ -80,7 +105,8 @@ def get_first_strings(tuples_list: list) -> tuple[list, list]:
 
     return list(unique_templates.values()), list(unique_templates.keys())
 
-def retry_operation(operation, max_retries = 5) -> Union[str, List[str]]:
+
+def retry_operation(operation, max_retries=5) -> str | list[str]:
     """Helper function to retry batch operations with exponential backoff.
 
     Args:
@@ -102,7 +128,8 @@ def retry_operation(operation, max_retries = 5) -> Union[str, List[str]]:
                 logger.error(LLM_ENDPOINT_FAILED)
                 return LLM_ENDPOINT_FAILED
 
-def retry_operation_sleep(operation, max_retries = 5) -> Union[str, List[str]]:
+
+def retry_operation_sleep(operation, max_retries=5) -> str | list[str]:
     """Helper function to retry batch operations with exponential backoff.
 
     Args:
@@ -126,9 +153,15 @@ def retry_operation_sleep(operation, max_retries = 5) -> Union[str, List[str]]:
         else:
             return result
 
-def get_proposed_solution_cat(llm: ChatNVIDIA, application_errors_list_full_purified: list, tm_text_unique: list,
-                              application_errors_list_iteration: list, traceback_dict: dict, training_started: str) -> str:
 
+def get_proposed_solution_cat(
+    llm: ChatNVIDIA,
+    application_errors_list_full_purified: list,
+    tm_text_unique: list,
+    application_errors_list_iteration: list,
+    traceback_dict: dict,
+    training_started: str,
+) -> str:
     """Function return category of the errors
 
     Args:
@@ -140,36 +173,33 @@ def get_proposed_solution_cat(llm: ChatNVIDIA, application_errors_list_full_puri
     Returns:
         job resume-policy and cordon ambiguous nodes
     """
-    logger.info(f"Errors categorization started")
+    logger.info("Errors categorization started")
 
     # Create text for training started or not for LLM
     training_started_text = return_started_or_not_text(training_started)
-
 
     # Create application log based on errors
     application_log = compress_application_log(application_errors_list_full_purified)
     application_log = prepare_log_for_llm(application_log, max_length=CONTEXT_SIZE // 2)
 
-    template_hardware_category = template_hardware_category_prompt+f"""
+    template_hardware_category = (
+        template_hardware_category_prompt
+        + f"""
     These are the application errors: {application_log}
 
     Additional information: {training_started_text}, take it in consideration when suggesting category.
 
     """
+    )
 
     prompt_sol = PromptTemplate.from_template(template_hardware_category)
 
     app_sol_chain = (
-            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-            | prompt_sol
-            | llm
-            | StrOutputParser()
+        {"context": RunnablePassthrough(), "question": RunnablePassthrough()} | prompt_sol | llm | StrOutputParser()
     )
 
     # Categorize the errors based LLM
-    result_sol = retry_operation(
-        lambda: app_sol_chain.invoke(template_hardware_category)
-    )
+    result_sol = retry_operation(lambda: app_sol_chain.invoke(template_hardware_category))
 
     if result_sol == LLM_ENDPOINT_FAILED:
         result_dict = {}
@@ -180,27 +210,41 @@ def get_proposed_solution_cat(llm: ChatNVIDIA, application_errors_list_full_puri
     numerical_instability_score = 0
 
     if result_dict:
-        hardware_score = result_dict.get('HARDWARE', 0)
-        numerical_instability_score = result_dict.get('NUMERICAL INSTABILITY', 0)
+        hardware_score = result_dict.get("HARDWARE", 0)
+        numerical_instability_score = result_dict.get("NUMERICAL INSTABILITY", 0)
 
-    if 'HARDWARE' in result_dict and (hardware_score + numerical_instability_score >= HARDWARE_THR) or result_sol == LLM_ENDPOINT_FAILED:
+    if (
+        "HARDWARE" in result_dict and (hardware_score + numerical_instability_score >= HARDWARE_THR)
+    ) or result_sol == LLM_ENDPOINT_FAILED:
         # identify the faulty node
         result_sol = "HARDWARE_NUMERICAL INSTABILITY", training_started, "HARDWARE_NUMERICAL INSTABILITY"
         uniques, patterns = get_first_strings(application_errors_list_full_purified)
         # Find cordon nodes
-        result_sol = get_cordon_nodes(llm, application_errors_list_full_purified, uniques, patterns, training_started,
-                                      application_errors_list_iteration,
-                                      traceback_dict), training_started, "HARDWARE_NUMERICAL INSTABILITY"
+        result_sol = (
+            get_cordon_nodes(
+                llm,
+                application_errors_list_full_purified,
+                uniques,
+                patterns,
+                training_started,
+                application_errors_list_iteration,
+                traceback_dict,
+            ),
+            training_started,
+            "HARDWARE_NUMERICAL INSTABILITY",
+        )
         if isinstance(result_sol[0], tuple):
             result_sol = (result_sol[0][0], *result_sol[1:])
 
     else:
         # Provide resume policy
-        result_sol = get_proposed_solution_policies(llm, POLICIES, training_started, "MISCONFIGURATION",
-                                                    application_errors_list_iteration, traceback_dict)
+        result_sol = get_proposed_solution_policies(
+            llm, POLICIES, training_started, "MISCONFIGURATION", application_errors_list_iteration, traceback_dict
+        )
 
-    logger.info(f"Errors categorization ended")
+    logger.info("Errors categorization ended")
     return result_sol
+
 
 def check_restart_or_stop(log_text: str) -> str:
     """Helper function to extract if the recommendation is stop ir restart immediate
@@ -222,11 +266,17 @@ def check_restart_or_stop(log_text: str) -> str:
     if restart_value is not None and stop_value is not None:
         bigger = "RESTART IMMEDIATE" if restart_value > stop_value else "STOP - DONT RESTART IMMEDIATE"
         return bigger
-    else:
-        return "RESTART IMMEDIATE"
+    return "RESTART IMMEDIATE"
 
 
-def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, training_started: str, error_category: str,application_errors_list_iteration: list, traceback_dict: dict) -> tuple[str, str, str]:
+def get_proposed_solution_policies(
+    llm: ChatNVIDIA,
+    policies: list,
+    training_started: str,
+    error_category: str,
+    application_errors_list_iteration: list,
+    traceback_dict: dict,
+) -> tuple[str, str, str]:
     """Function to recommend resume policy
 
     Args:
@@ -239,10 +289,12 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, training_sta
     Returns:
         'RESTART IMMEDIATE' and 'STOP - DONT RESTART IMMEDIATE'
     """
-    logger.info(f"Policy suggestion started")
+    logger.info("Policy suggestion started")
 
     # Create the log based errors, iterations and stacktraces to LLM context size
-    application_log, flag_remove = compress_application_log_ordered_cut(application_errors_list_iteration, traceback_dict.copy(), training_started, CONTEXT_SIZE)
+    application_log, flag_remove = compress_application_log_ordered_cut(
+        application_errors_list_iteration, traceback_dict.copy(), training_started, CONTEXT_SIZE
+    )
     end_iteration = check_end_iteration(application_log)
     if end_iteration == True:
         return "RESTART IMMEDIATE\nThe training continues after the errors", training_started, error_category
@@ -252,19 +304,19 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, training_sta
 
     # AUTO-RESUME
     # Instructions to do RESTART or NOT
-    if training_started == 'JOB NOT STARTED':
-        policies_dict['Suggest to NOT RESTART THE JOB IMMEDIATELY'] = suggest_not_restart_not_started
+    if training_started == "JOB NOT STARTED":
+        policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_not_restart_not_started
     else:
-        policies_dict['Suggest to NOT RESTART THE JOB IMMEDIATELY'] = suggest_not_restart_started
+        policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_not_restart_started
 
-    if training_started == 'JOB NOT STARTED':
-        policies_dict['Suggest to RESTART THE JOB IMMEDIATELY'] = suggest_restart_not_started
+    if training_started == "JOB NOT STARTED":
+        policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_restart_not_started
 
     else:
-        policies_dict['Suggest to RESTART THE JOB IMMEDIATELY'] = suggest_restart_started
+        policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_restart_started
 
     # General instructions
-    if 'JOB STARTED' == training_started:
+    if training_started == "JOB STARTED":
         if flag_remove == False:
             template_policy_instructions = template_policy_instructions_training_started
         else:
@@ -274,16 +326,20 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, training_sta
 
     for policy in policies:
         template_policy_instructions += policy + ", in the following cases:\n" + policies_dict[policy] + "\n"
-    template_policy_instructions = template_policy_instructions + template_policy_instructions_output_format + f"""
+    template_policy_instructions = (
+        template_policy_instructions
+        + template_policy_instructions_output_format
+        + f"""
     These are the application errors: {application_log}
     """
+    )
 
     started_flag = False
-    if 'JOB STARTED' == training_started:
+    if training_started == "JOB STARTED":
         started_flag = True
 
     if started_flag == False:
-        template_policy_instructions += f"""
+        template_policy_instructions += """
 
         Additional information: The job training didn't start, the errors may be the reason for preventing the job training, take it in consideration when suggesting resume policy.
 
@@ -292,15 +348,10 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, training_sta
     prompt_sol = PromptTemplate.from_template(template_policy_instructions)
 
     app_sol_chain = (
-            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-            | prompt_sol
-            | llm
-            | StrOutputParser()
+        {"context": RunnablePassthrough(), "question": RunnablePassthrough()} | prompt_sol | llm | StrOutputParser()
     )
 
-    result_sol = retry_operation(
-        lambda: app_sol_chain.invoke(template_policy_instructions)
-    )
+    result_sol = retry_operation(lambda: app_sol_chain.invoke(template_policy_instructions))
 
     if result_sol == LLM_ENDPOINT_FAILED:
         return LLM_ENDPOINT_FAILED, training_started, error_category
@@ -316,46 +367,48 @@ def get_proposed_solution_policies(llm: ChatNVIDIA, policies: list, training_sta
     justification = ""
     if match:
         justification = match.group(1)
-    result_sol = restart_or_stop+"\n"
+    result_sol = restart_or_stop + "\n"
     result_sol += justification
 
     result_proposed_sol = ""
 
-    if 'STOP' in restart_or_stop:
-        application_log_user_rec, flag_remove = compress_application_log_ordered_user_rec(application_errors_list_iteration,
-                                                                            traceback_dict, training_started,
-                                                                            CONTEXT_SIZE)
+    if "STOP" in restart_or_stop:
+        application_log_user_rec, flag_remove = compress_application_log_ordered_user_rec(
+            application_errors_list_iteration, traceback_dict, training_started, CONTEXT_SIZE
+        )
         application_log_user_rec = sanitize_log_text(application_log_user_rec)
 
-        template_proposed_solution = proposed_solution_text + f"""
+        template_proposed_solution = (
+            proposed_solution_text
+            + f"""
         These are the application errors: {application_log_user_rec}
         Just talk about the errors from this information: {justification}
         If you have more than 1 issue, start talking about the main issue
 
         """
+        )
 
         prompt_prop_sol = PromptTemplate.from_template(template_proposed_solution)
 
         prop_sol_chain = (
-                {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-                | prompt_prop_sol
-                | llm
-                | StrOutputParser()
+            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
+            | prompt_prop_sol
+            | llm
+            | StrOutputParser()
         )
 
-        result_proposed_sol = retry_operation(
-            lambda: prop_sol_chain.invoke(template_proposed_solution)
-        )
+        result_proposed_sol = retry_operation(lambda: prop_sol_chain.invoke(template_proposed_solution))
 
         if result_proposed_sol == LLM_ENDPOINT_FAILED:
             return LLM_ENDPOINT_FAILED, training_started, error_category
 
-    logger.info(f"Policy suggestion ended")
+    logger.info("Policy suggestion ended")
 
-    if result_proposed_sol != LLM_ENDPOINT_FAILED and len(result_proposed_sol)>0:
-        result_sol+="\n--------------------------\nProposed solution by LLM: "+result_proposed_sol
+    if result_proposed_sol != LLM_ENDPOINT_FAILED and len(result_proposed_sol) > 0:
+        result_sol += "\n--------------------------\nProposed solution by LLM: " + result_proposed_sol
 
     return result_sol, training_started, error_category
+
 
 def replace_number_with_rank(text: str) -> str:
     """Helper function to replace rank to node number
@@ -367,12 +420,13 @@ def replace_number_with_rank(text: str) -> str:
         Log lines after node replacement
     """
     text = text.strip()
-    match = re.match(r'^(\d+):', text)
+    match = re.match(r"^(\d+):", text)
     if match:
         number = int(match.group(1))
         new_prefix = f"node{number // 8}:"
-        text = re.sub(r'^\d+:', new_prefix, text, count=1)
+        text = re.sub(r"^\d+:", new_prefix, text, count=1)
     return text
+
 
 def get_gpu_rank(text: str) -> str:
     """Helper function to extract rank
@@ -384,12 +438,13 @@ def get_gpu_rank(text: str) -> str:
         Extract rank from text
     """
     text = text.strip()
-    match = re.match(r'^(\d+):', text)
+    match = re.match(r"^(\d+):", text)
     number = ""
     if match:
         number = match.group(1)
         number = int(number)
     return str(number)
+
 
 def get_node(text: str) -> str:
     """Helper function to get nodes
@@ -401,12 +456,13 @@ def get_node(text: str) -> str:
         Extract rank from text
     """
     text = text.strip()
-    match = re.match(r'^(\d+):', text)
+    match = re.match(r"^(\d+):", text)
     number = ""
     if match:
         number = match.group(1)
-        number = int(number)//8
+        number = int(number) // 8
     return str(number)
+
 
 def categorize_errors(llm: ChatNVIDIA, unique_application_errors: list) -> list:
     """Helper function to give score for each line of being the hardware error
@@ -417,7 +473,7 @@ def categorize_errors(llm: ChatNVIDIA, unique_application_errors: list) -> list:
     Returns:
         List of hardware issues
     """
-    unique_application_errors_confidence = {key: 0 for key in unique_application_errors}
+    unique_application_errors_confidence = dict.fromkeys(unique_application_errors, 0)
 
     unique_application_errors_hw_regex = get_hardware_regex_errors(unique_application_errors)
     for error in unique_application_errors_hw_regex:
@@ -427,33 +483,28 @@ def categorize_errors(llm: ChatNVIDIA, unique_application_errors: list) -> list:
     for error in unique_application_errors_not_hw_regex:
         unique_application_errors_confidence[error] = 0
 
-    unique_application_errors_remain = [error for error in unique_application_errors if
-                                        error not in unique_application_errors_hw_regex and error not in unique_application_errors_not_hw_regex]
-
+    unique_application_errors_remain = [
+        error
+        for error in unique_application_errors
+        if error not in unique_application_errors_hw_regex and error not in unique_application_errors_not_hw_regex
+    ]
 
     prompt = ChatPromptTemplate.from_template(template_app_error_cat)
 
     application_llm_categorization = (
-            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-            | prompt
-            | llm
-            | StrOutputParser()
+        {"context": RunnablePassthrough(), "question": RunnablePassthrough()} | prompt | llm | StrOutputParser()
     )
 
-    batch_answer = retry_operation(
-        lambda: application_llm_categorization.batch(unique_application_errors_remain)
-    )
+    batch_answer = retry_operation(lambda: application_llm_categorization.batch(unique_application_errors_remain))
 
     if batch_answer == LLM_ENDPOINT_FAILED:
         batch_answer = []
 
     batch_conf = []
     for i, conf in enumerate(batch_answer):
-
-        match = re.search(r'\d+', conf)
+        match = re.search(r"\d+", conf)
 
         if match:
-
             first_number = int(match.group())
             unique_application_errors_confidence[unique_application_errors_remain[i]] = first_number
 
@@ -461,6 +512,7 @@ def categorize_errors(llm: ChatNVIDIA, unique_application_errors: list) -> list:
             unique_application_errors_confidence[unique_application_errors_remain[i]] = 0
 
     return list(unique_application_errors_confidence.values())
+
 
 def check_port_error(llm: ChatNVIDIA, unique_app_logs: list) -> list:
     """Helper function to extract port errors
@@ -474,22 +526,28 @@ def check_port_error(llm: ChatNVIDIA, unique_app_logs: list) -> list:
     prompt = ChatPromptTemplate.from_template(template_port_error)
 
     application_llm_categorization = (
-            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-            | prompt
-            | llm
-            | StrOutputParser()
+        {"context": RunnablePassthrough(), "question": RunnablePassthrough()} | prompt | llm | StrOutputParser()
     )
 
-    batch_answer = retry_operation(
-        lambda: application_llm_categorization.batch(unique_app_logs)
-    )
+    batch_answer = retry_operation(lambda: application_llm_categorization.batch(unique_app_logs))
 
     if batch_answer == LLM_ENDPOINT_FAILED:
-        batch_answer = ['no'] * len(unique_app_logs)
+        batch_answer = ["no"] * len(unique_app_logs)
 
-    return [unique_app_logs[i] for i in range(len(unique_app_logs)) if batch_answer[i].lower() == 'yes' or 'Got async event : port error' in unique_app_logs[i]]
+    return [
+        unique_app_logs[i]
+        for i in range(len(unique_app_logs))
+        if batch_answer[i].lower() == "yes" or "Got async event : port error" in unique_app_logs[i]
+    ]
 
-def check_connection_issue(llm: ChatNVIDIA, unique_app_logs: list, unique_app_logs_patterns: list, port_error_extracted: list, port_error_extracted_pattern: list) -> tuple[list, list]:
+
+def check_connection_issue(
+    llm: ChatNVIDIA,
+    unique_app_logs: list,
+    unique_app_logs_patterns: list,
+    port_error_extracted: list,
+    port_error_extracted_pattern: list,
+) -> tuple[list, list]:
     """Helper function to extract connections
 
     Args:
@@ -500,33 +558,34 @@ def check_connection_issue(llm: ChatNVIDIA, unique_app_logs: list, unique_app_lo
     Returns:
         List connection issues nodes
     """
+    unique_app_logs = [error for error in unique_app_logs if "net/" in error.lower()]
+    unique_app_logs_patterns = [error for error in unique_app_logs_patterns if "net /" in error.lower()]
 
-    unique_app_logs = [error for error in unique_app_logs if 'net/' in error.lower()]
-    unique_app_logs_patterns = [error for error in unique_app_logs_patterns if 'net /' in error.lower()]
-
-    unique_app_logs = [unique_app_logs[i] for i in range(len(unique_app_logs)) if unique_app_logs_patterns[i] not in port_error_extracted_pattern]
-    unique_app_logs_patterns = [error for error in unique_app_logs_patterns if error not in port_error_extracted_pattern]
+    unique_app_logs = [
+        unique_app_logs[i]
+        for i in range(len(unique_app_logs))
+        if unique_app_logs_patterns[i] not in port_error_extracted_pattern
+    ]
+    unique_app_logs_patterns = [
+        error for error in unique_app_logs_patterns if error not in port_error_extracted_pattern
+    ]
 
     unique_app_logs = unique_app_logs[:200]
     unique_app_logs_patterns = unique_app_logs_patterns[:200]
     prompt = ChatPromptTemplate.from_template(template_connection_issue)
 
     application_llm_categorization = (
-            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-            | prompt
-            | llm
-            | StrOutputParser()
+        {"context": RunnablePassthrough(), "question": RunnablePassthrough()} | prompt | llm | StrOutputParser()
     )
 
     batch_answer = retry_operation(
-        lambda: application_llm_categorization.batch(
-                [replace_number_with_rank(error) for error in unique_app_logs])
+        lambda: application_llm_categorization.batch([replace_number_with_rank(error) for error in unique_app_logs])
     )
 
     if batch_answer == LLM_ENDPOINT_FAILED:
         batch_answer = []
 
-    def extract_confidence(log_line: str) -> Optional[int]:
+    def extract_confidence(log_line: str) -> int | None:
         """Helper function to extract confidence
 
         Args:
@@ -535,12 +594,12 @@ def check_connection_issue(llm: ChatNVIDIA, unique_app_logs: list, unique_app_lo
         Returns:
             Confidence, to cordon ambiguous node
         """
-        match = re.search(r'Confidence:\s*(\d+)', log_line)
+        match = re.search(r"Confidence:\s*(\d+)", log_line)
         if match:
             return int(match.group(1))
         return None
 
-    def extract_nodes(log_line: str) -> Optional[list]:
+    def extract_nodes(log_line: str) -> list | None:
         """Function to extract nodes
 
         Args:
@@ -549,18 +608,20 @@ def check_connection_issue(llm: ChatNVIDIA, unique_app_logs: list, unique_app_lo
         Returns:
             Nodes text
         """
-        if 'Nodes:' in log_line:
+        if "Nodes:" in log_line:
             nodes = log_line.split("Nodes:")[1].strip()
         else:
             nodes = None
         return nodes
 
     if len(batch_answer) > 0:
-
-        connection_issues_lines = [(unique_app_logs[i], unique_app_logs_patterns[i], extract_nodes(batch_answer[i])) for
-                                   i in range(len(unique_app_logs)) if
-                                   extract_confidence(batch_answer[i]) is not None and extract_nodes(
-                                       batch_answer[i]) is not None and extract_confidence(batch_answer[i]) == 100]
+        connection_issues_lines = [
+            (unique_app_logs[i], unique_app_logs_patterns[i], extract_nodes(batch_answer[i]))
+            for i in range(len(unique_app_logs))
+            if extract_confidence(batch_answer[i]) is not None
+            and extract_nodes(batch_answer[i]) is not None
+            and extract_confidence(batch_answer[i]) == 100
+        ]
 
         # Sample input list
         peer_list = [line[2] for line in connection_issues_lines]
@@ -597,8 +658,8 @@ def check_connection_issue(llm: ChatNVIDIA, unique_app_logs: list, unique_app_lo
 
         return [error[0] for error in connection_issues_lines], connections_move
 
-    else:
-        return [], []
+    return [], []
+
 
 def get_networking_compute(llm: ChatNVIDIA, log_text: str) -> str:
     """Helper function to use LLM to categorize if the issue is compute or networking
@@ -609,34 +670,42 @@ def get_networking_compute(llm: ChatNVIDIA, log_text: str) -> str:
     Returns:
         networking or compute
     """
-    template_compute_networking = template_compute_networking_prompt + f"""
+    template_compute_networking = (
+        template_compute_networking_prompt
+        + f"""
     These are log errors: 
     "
     {log_text}
     "
     """
+    )
 
     prompt_compute_networking = PromptTemplate.from_template(template_compute_networking)
 
     compute_networking_chain = (
-            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-            | prompt_compute_networking
-            | llm
-            | StrOutputParser()
+        {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
+        | prompt_compute_networking
+        | llm
+        | StrOutputParser()
     )
 
-    result_compute_networking = retry_operation(
-        lambda: compute_networking_chain.invoke(template_compute_networking)
-    )
+    result_compute_networking = retry_operation(lambda: compute_networking_chain.invoke(template_compute_networking))
 
     if result_compute_networking == LLM_ENDPOINT_FAILED:
-        result_compute_networking = 'networking'
+        result_compute_networking = "networking"
 
     return result_compute_networking
 
 
-def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: list, unique_application_errors: list, patterns_errors: list,
-                     training_started,application_errors_list_iteration: list, traceback_dict: dict) -> str:
+def get_cordon_nodes(
+    llm: ChatNVIDIA,
+    application_errors_list_full_purified: list,
+    unique_application_errors: list,
+    patterns_errors: list,
+    training_started,
+    application_errors_list_iteration: list,
+    traceback_dict: dict,
+) -> str:
     """Function to use LLM to detect ambiguous bad nodes
 
     Args:
@@ -649,7 +718,7 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
     Returns:
         Ambiguous bad nodes
     """
-    logger.info(f"Nodes cordoning started")
+    logger.info("Nodes cordoning started")
 
     nodes_connections = []
 
@@ -657,28 +726,30 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
     batch_conf = categorize_errors(llm, unique_application_errors)
 
     # Extract all the hardware errors >= 60 confidence
-    conf_pattern = dict(zip(patterns_errors, batch_conf))
+    conf_pattern = dict(zip(patterns_errors, batch_conf, strict=False))
 
+    errors_list_hardware_patterns = [patterns_errors[i] for i in range(len(patterns_errors)) if batch_conf[i] >= 60]
 
-    errors_list_hardware_patterns = [patterns_errors[i] for i in range(len(patterns_errors)) if
-                                     batch_conf[i] >= 60]
+    errors_list_hardware_raw = [
+        unique_application_errors[i] for i in range(len(unique_application_errors)) if batch_conf[i] >= 60
+    ]
 
-    errors_list_hardware_raw = [unique_application_errors[i] for i in range(len(unique_application_errors)) if
-                                batch_conf[i] >= 60]
+    errors_list_connection_patterns = [patterns_errors[i] for i in range(len(patterns_errors)) if batch_conf[i] >= 60]
 
-    errors_list_connection_patterns = [patterns_errors[i] for i in range(len(patterns_errors)) if
-                                       batch_conf[i] >= 60]
+    errors_list_connection_raw = [
+        unique_application_errors[i] for i in range(len(unique_application_errors)) if batch_conf[i] >= 60
+    ]
 
-    errors_list_connection_raw = [unique_application_errors[i] for i in range(len(unique_application_errors)) if
-                                  batch_conf[i] >= 60]
-
-    errors_list_connection_all = [application_errors_list_full_purified[i][0] for i in
-                                  range(len(application_errors_list_full_purified)) if
-                                  application_errors_list_full_purified[i][1] in errors_list_connection_patterns]
-    errors_list_connection_all_pattern = [application_errors_list_full_purified[i][1] for i in
-                                          range(len(application_errors_list_full_purified)) if
-                                          application_errors_list_full_purified[i][
-                                              1] in errors_list_connection_patterns]
+    errors_list_connection_all = [
+        application_errors_list_full_purified[i][0]
+        for i in range(len(application_errors_list_full_purified))
+        if application_errors_list_full_purified[i][1] in errors_list_connection_patterns
+    ]
+    errors_list_connection_all_pattern = [
+        application_errors_list_full_purified[i][1]
+        for i in range(len(application_errors_list_full_purified))
+        if application_errors_list_full_purified[i][1] in errors_list_connection_patterns
+    ]
 
     # Dealing with networking error logs
     # Port down
@@ -686,68 +757,90 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
     port_error_extracted_pattern_new = []
     port_error_extracted_pattern = []
     port_error_extracted = []
-    net_log_hardware = [error[0] for error in application_errors_list_full_purified if
-                        error[1] in errors_list_hardware_patterns and 'net/' in error[0].lower()]
+    net_log_hardware = [
+        error[0]
+        for error in application_errors_list_full_purified
+        if error[1] in errors_list_hardware_patterns and "net/" in error[0].lower()
+    ]
     if len(net_log_hardware) > 0:
         port_error_extracted = check_port_error(llm, net_log_hardware)
         port_error_extracted_pattern = []
         if len(port_error_extracted) > 0:
             port_error_extracted_pattern = [add_spaces_around_punctuation(text) for text in port_error_extracted]
             port_error_extracted_pattern = [convert_hex_to_special_token(text) for text in port_error_extracted_pattern]
-            port_error_extracted_pattern = [convert_long_words_to_special_token(text) for text in
-                                            port_error_extracted_pattern]
+            port_error_extracted_pattern = [
+                convert_long_words_to_special_token(text) for text in port_error_extracted_pattern
+            ]
             port_error_extracted_pattern = [convert_numbers_to_token(text) for text in port_error_extracted_pattern]
             port_error_extracted_pattern = [item.strip() for item in port_error_extracted_pattern]
 
             port_error_extracted_pattern_new = list(pd.unique(port_error_extracted_pattern))
 
-            errors_list_hardware_patterns = [errors_list_hardware_patterns[i] for i in
-                                             range(len(errors_list_hardware_patterns)) if
-                                             errors_list_hardware_patterns[i] not in port_error_extracted_pattern_new]
+            errors_list_hardware_patterns = [
+                errors_list_hardware_patterns[i]
+                for i in range(len(errors_list_hardware_patterns))
+                if errors_list_hardware_patterns[i] not in port_error_extracted_pattern_new
+            ]
             check_port_error_relation_text = ""
     # Completion errors
     completion_error_extracted = []
     if len(errors_list_connection_raw) > 0:
-        completion_error_extracted, nodes_connections = check_connection_issue(llm, errors_list_connection_all,
-                                                                               errors_list_connection_all_pattern,
-                                                                               port_error_extracted,
-                                                                               port_error_extracted_pattern)
+        completion_error_extracted, nodes_connections = check_connection_issue(
+            llm,
+            errors_list_connection_all,
+            errors_list_connection_all_pattern,
+            port_error_extracted,
+            port_error_extracted_pattern,
+        )
         if len(port_error_extracted) > 0 and len(completion_error_extracted) > 0:
             port_error_nodes = [get_node(line) for line in port_error_extracted]
             completion_error_nodes = [get_node(line) for line in completion_error_extracted]
             bad_nodes = ["node" + node for node in list(set(port_error_nodes) & set(completion_error_nodes))]
             check_port_error_relation_text = ", ".join(bad_nodes)
 
+    application_errors_list_full_purified = [
+        error for error in application_errors_list_full_purified if error[1] not in port_error_extracted_pattern_new
+    ]
 
-    application_errors_list_full_purified = [error for error in application_errors_list_full_purified if
-                                             error[1] not in port_error_extracted_pattern_new]
+    errors_list_hardware_list = [
+        error[0] for error in application_errors_list_full_purified if error[1] in errors_list_hardware_patterns
+    ]
 
-    errors_list_hardware_list = [error[0] for error in
-                                 application_errors_list_full_purified if
-                                 error[1] in errors_list_hardware_patterns]
+    hardware_gpu_ranks = list(
+        pd.unique([get_gpu_rank(error) for error in errors_list_hardware_list if get_gpu_rank(error) != ""])
+    )
 
-    hardware_gpu_ranks = list(pd.unique([get_gpu_rank(error) for error in errors_list_hardware_list if get_gpu_rank(error) != ""]))
+    completion_gpu_ranks = list(
+        pd.unique([get_gpu_rank(error) for error in completion_error_extracted if get_gpu_rank(error) != ""])
+    )
 
-    completion_gpu_ranks = list(pd.unique([get_gpu_rank(error) for error in completion_error_extracted if get_gpu_rank(error) != ""]))
-
-    errors_list_hardware_full_filter = [error for error in
-                                        application_errors_list_full_purified if (
-                                                error[1] in errors_list_hardware_patterns and error[
-                                            1] not in port_error_extracted_pattern_new) or (
-                                                get_gpu_rank(error[0]) != "" and get_gpu_rank(
-                                            error[0]) in hardware_gpu_ranks and conf_pattern[error[1]] > 10)]
+    errors_list_hardware_full_filter = [
+        error
+        for error in application_errors_list_full_purified
+        if (error[1] in errors_list_hardware_patterns and error[1] not in port_error_extracted_pattern_new)
+        or (
+            get_gpu_rank(error[0]) != ""
+            and get_gpu_rank(error[0]) in hardware_gpu_ranks
+            and conf_pattern[error[1]] > 10
+        )
+    ]
     # If there is a match between port down and completion errors, we are removing the completion errors to try identifying other errors, we will add the port down as ambiguous bad node
     if len(check_port_error_relation_text) > 0:
-        errors_list_hardware_full_filter = [(replace_number_with_rank(error[0]), error[1], error[2]) for error in
-                                            errors_list_hardware_full_filter if
-                                            get_gpu_rank(error[0]) not in completion_gpu_ranks]
+        errors_list_hardware_full_filter = [
+            (replace_number_with_rank(error[0]), error[1], error[2])
+            for error in errors_list_hardware_full_filter
+            if get_gpu_rank(error[0]) not in completion_gpu_ranks
+        ]
     else:
-        errors_list_hardware_full_filter = [(replace_number_with_rank(error[0]), error[1], error[2]) for error in
-                                            errors_list_hardware_full_filter if
-                                            get_gpu_rank(error[0])]
+        errors_list_hardware_full_filter = [
+            (replace_number_with_rank(error[0]), error[1], error[2])
+            for error in errors_list_hardware_full_filter
+            if get_gpu_rank(error[0])
+        ]
 
-    application_errors_list_full_purified = [error for error in application_errors_list_full_purified if
-                                             get_gpu_rank(error[0]) not in completion_gpu_ranks]
+    application_errors_list_full_purified = [
+        error for error in application_errors_list_full_purified if get_gpu_rank(error[0]) not in completion_gpu_ranks
+    ]
 
     errors_list_hardware_full = errors_list_hardware_full_filter
 
@@ -762,11 +855,9 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
             networking_compute[key] = int(value)
 
     if len(errors_list_hardware_full) > 0:
-
         cordon_node_global = cordon_node_global_template
 
         training_started_text = return_started_or_not_text(training_started)
-
 
         cordon_node_global += f"""
 
@@ -776,9 +867,10 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
 
         application_log_hardware = compress_application_log_2(errors_list_hardware_full)
 
-        if len(application_log_hardware)==0:
-            result_sol = get_proposed_solution_policies(llm, POLICIES, training_started, "SOFTWARE",
-                                                        application_errors_list_iteration, traceback_dict)
+        if len(application_log_hardware) == 0:
+            result_sol = get_proposed_solution_policies(
+                llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, traceback_dict
+            )
 
             return result_sol
 
@@ -786,29 +878,31 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
         application_log_hardware = sanitize_log_text(application_log_hardware)
 
         cordon_node_global_text = cordon_node_global
-        template_application_isolation = cordon_node_global_text + f"""
+        template_application_isolation = (
+            cordon_node_global_text
+            + f"""
 
                                                     This is the errors: {application_log_hardware}
 
                                                     """
+        )
         prompt_application_isolation = PromptTemplate.from_template(template_application_isolation)
 
         application_isolation_chain = (
-                {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-                | prompt_application_isolation
-                | llm
-                | StrOutputParser()
+            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
+            | prompt_application_isolation
+            | llm
+            | StrOutputParser()
         )
         # Return the nodes that are potential faulty nodes
-        result_isolate = retry_operation(
-            lambda: application_isolation_chain.invoke(template_application_isolation)
-        )
+        result_isolate = retry_operation(lambda: application_isolation_chain.invoke(template_application_isolation))
 
         if result_isolate == LLM_ENDPOINT_FAILED:
             return LLM_ENDPOINT_FAILED
 
         result_isolate_first = result_isolate
-        def parse_confidence(text: str) -> Optional[int]:
+
+        def parse_confidence(text: str) -> int | None:
             """Helper function to parse confidence
 
             Args:
@@ -845,7 +939,6 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
             confidence = int(confidence)
             # If the confidence of hardware is less than 80 or the amount or nodes are above 3 - don't cordon the nodes
             if confidence < 80 or len(nodes_list) > 3:
-
                 if len(nodes_connections) > 0:
                     multiple_flag = False
                     nodes_connections = dict(nodes_connections)
@@ -857,25 +950,24 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
                         result_isolate = "Shuffling ambiguous nodes:\n"
                         for node in nodes_connections:
                             result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
-                        logger.info(f"Nodes cordoning ended")
+                        logger.info("Nodes cordoning ended")
                         return result_isolate
-                    else:
-                        cordon_nodes = [key for key in nodes_connections.keys()]
-                        if check_less_three(cordon_nodes) == True:
-                            result_isolate = "Shuffling ambiguous nodes:\n"
-                            for node in cordon_nodes:
-                                result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
-                            return result_isolate
+                    cordon_nodes = [key for key in nodes_connections.keys()]
+                    if check_less_three(cordon_nodes) == True:
+                        result_isolate = "Shuffling ambiguous nodes:\n"
+                        for node in cordon_nodes:
+                            result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
+                        return result_isolate
 
                 # Propose auto-resume based LLM
 
-                result_sol = get_proposed_solution_policies(llm, POLICIES, training_started, "SOFTWARE",
-                                                            application_errors_list_iteration, traceback_dict)
+                result_sol = get_proposed_solution_policies(
+                    llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, traceback_dict
+                )
 
                 return result_sol
             # Otherwise - provide confidence for cordoning per node
-            elif len(errors_list_hardware_full) > 0:
-
+            if len(errors_list_hardware_full) > 0:
                 cordon_node_global = cordon_node_global_1o1_template
 
                 training_started_text = return_started_or_not_text(training_started)
@@ -890,18 +982,21 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
                 application_log_hardware = sanitize_log_text(application_log_hardware)
 
                 cordon_node_global_text = cordon_node_global
-                template_application_isolation = cordon_node_global_text + f"""
+                template_application_isolation = (
+                    cordon_node_global_text
+                    + f"""
 
                                                             This is the errors: {application_log_hardware}
 
                                                             """
+                )
                 prompt_application_isolation = PromptTemplate.from_template(template_application_isolation)
 
                 application_isolation_chain = (
-                        {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-                        | prompt_application_isolation
-                        | llm
-                        | StrOutputParser()
+                    {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
+                    | prompt_application_isolation
+                    | llm
+                    | StrOutputParser()
                 )
 
                 # Return the nodes that are potential faulty nodes
@@ -918,11 +1013,15 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
                     if len(nodes_connections[node]) > 1:
                         multiple_flag = True
 
-                if 'networking' in networking_compute and 'compute' in networking_compute and int(
-                        networking_compute['networking']) > int(networking_compute['compute']):
+                if (
+                    "networking" in networking_compute
+                    and "compute" in networking_compute
+                    and int(networking_compute["networking"]) > int(networking_compute["compute"])
+                ):
                     pattern = r"Node: (\S+), Confidence: (\d+)"
-                    cordon_nodes = {match[0]: int(match[1]) for match in re.findall(pattern, result_isolate) if
-                                    int(match[1]) >= 80}
+                    cordon_nodes = {
+                        match[0]: int(match[1]) for match in re.findall(pattern, result_isolate) if int(match[1]) >= 80
+                    }
                     if len(cordon_nodes) == 0:
                         # Split only the first 3 fields, and treat the rest as justification
                         # Extract nodes
@@ -938,8 +1037,8 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
                         justification = justification_match.group(1).strip() if justification_match else ""
 
                         # Create both dictionaries
-                        cordon_nodes = {node: confidence for node in nodes}
-                        cordon_justification = {node: justification for node in nodes}
+                        cordon_nodes = dict.fromkeys(nodes, confidence)
+                        cordon_justification = dict.fromkeys(nodes, justification)
 
                     else:
                         pattern = r"Node:\s*(\S+),.*?Justification:\s*([^\n]+)"
@@ -971,19 +1070,25 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
                         result_isolate = "Shuffling ambiguous nodes:\n"
                         for node in cordon_nodes:
                             if node in cordon_justification:
-                                result_isolate += node_to_rank(node)+", "+cordon_justification[node]+"\n"
+                                result_isolate += node_to_rank(node) + ", " + cordon_justification[node] + "\n"
                             else:
                                 result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
                     else:
-
-                        result_sol = get_proposed_solution_policies(llm, POLICIES, training_started, "SOFTWARE",
-                                                                    application_errors_list_iteration, traceback_dict)
+                        result_sol = get_proposed_solution_policies(
+                            llm,
+                            POLICIES,
+                            training_started,
+                            "SOFTWARE",
+                            application_errors_list_iteration,
+                            traceback_dict,
+                        )
                         return result_sol
 
                 else:
                     pattern = r"Node: (\S+), Confidence: (\d+)"
-                    cordon_nodes = {match[0]: int(match[1]) for match in re.findall(pattern, result_isolate) if
-                                    int(match[1]) >= 80}
+                    cordon_nodes = {
+                        match[0]: int(match[1]) for match in re.findall(pattern, result_isolate) if int(match[1]) >= 80
+                    }
                     if len(cordon_nodes) == 0:
                         # Split only the first 3 fields, and treat the rest as justification
                         # Extract nodes
@@ -999,8 +1104,8 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
                         justification = justification_match.group(1).strip() if justification_match else ""
 
                         # Create both dictionaries
-                        cordon_nodes = {node: confidence for node in nodes}
-                        cordon_justification = {node: justification for node in nodes}
+                        cordon_nodes = dict.fromkeys(nodes, confidence)
+                        cordon_justification = dict.fromkeys(nodes, justification)
                     else:
                         pattern = r"Node:\s*(\S+),.*?Justification:\s*([^\n]+)"
                         matches = re.findall(pattern, result_isolate)
@@ -1019,15 +1124,20 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
                             else:
                                 result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
                     else:
-
-                        result_sol = get_proposed_solution_policies(llm, POLICIES, training_started, "SOFTWARE",
-                                                                    application_errors_list_iteration, traceback_dict)
+                        result_sol = get_proposed_solution_policies(
+                            llm,
+                            POLICIES,
+                            training_started,
+                            "SOFTWARE",
+                            application_errors_list_iteration,
+                            traceback_dict,
+                        )
                         return result_sol
 
-                logger.info(f"Nodes cordoning ended")
+                logger.info("Nodes cordoning ended")
                 return result_isolate
         else:
-            if len(nodes_connections)>0:
+            if len(nodes_connections) > 0:
                 multiple_flag = False
                 nodes_connections = dict(nodes_connections)
                 for node in nodes_connections:
@@ -1038,32 +1148,31 @@ def get_cordon_nodes(llm: ChatNVIDIA, application_errors_list_full_purified: lis
                     result_isolate = "Shuffling ambiguous nodes:\n"
                     for node in nodes_connections:
                         result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
-                    logger.info(f"Nodes cordoning ended")
+                    logger.info("Nodes cordoning ended")
                     return result_isolate
-                else:
 
-                    cordon_nodes = [key for key in nodes_connections.keys()]
-                    if check_less_three(cordon_nodes) == True:
-                        result_isolate = "Shuffling ambiguous nodes:\n"
-                        for node in cordon_nodes:
-                            result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
-                        logger.info(f"Nodes cordoning ended")
-                        return result_isolate
+                cordon_nodes = [key for key in nodes_connections.keys()]
+                if check_less_three(cordon_nodes) == True:
+                    result_isolate = "Shuffling ambiguous nodes:\n"
+                    for node in cordon_nodes:
+                        result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
+                    logger.info("Nodes cordoning ended")
+                    return result_isolate
 
-            result_sol = get_proposed_solution_policies(llm, POLICIES, training_started, "SOFTWARE",
-                                                        application_errors_list_iteration, traceback_dict)
+            result_sol = get_proposed_solution_policies(
+                llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, traceback_dict
+            )
             return result_sol
     else:
-
         if len(application_errors_list_full_purified) == 0:
             if len(check_port_error_relation_text) > 0:
                 result_isolate = "Shuffling ambiguous nodes:\n"
-                result_isolate += node_to_rank(check_port_error_relation_text.strip())+", link down"
-                logger.info(f"Nodes cordoning ended")
+                result_isolate += node_to_rank(check_port_error_relation_text.strip()) + ", link down"
+                logger.info("Nodes cordoning ended")
                 return result_isolate
-            else:
-                return "RESTART IMMEDIATE\nIntermittent issue"
+            return "RESTART IMMEDIATE\nIntermittent issue"
 
-        result_sol = get_proposed_solution_policies(llm, POLICIES, training_started, "SOFTWARE",
-                                                    application_errors_list_iteration, traceback_dict)
+        result_sol = get_proposed_solution_policies(
+            llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, traceback_dict
+        )
         return result_sol

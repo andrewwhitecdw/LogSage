@@ -1,22 +1,14 @@
 import json
-from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 
 import pytest
-from fastapi.testclient import TestClient
-
 from attribution_analyzer.attribution_classes import (
-    AppLogs,
     AppLogsLen,
     AttributionID,
-    AttributionRequest,
     ErrorAttribution,
-    ErrorAttributionWithJobId,
-    JobLogsResult,
-    LogsRequest,
-    NewAttributionRequest,
 )
-from attribution_analyzer.server import Config, app
+from attribution_analyzer.server import app
+from fastapi.testclient import TestClient
 
 # Create test client
 client = TestClient(app)
@@ -61,7 +53,7 @@ def mock_config():
         mock.LOKI_URL = "http://test-loki"
         mock.FAST_API_ROOT_PATH = ""
         mock.DEBUG = True
-        mock.NVIDIA_API_KEY = "test-key"
+        mock.NVIDIA_API_KEY = "test-key" # pragma: allowlist secret
         mock.CLUSTER_NAME_ID_MAP = {
             "cw-dfw": "draco-cw-DFW",
             "cw-pdx": "draco-cw-PDX",
@@ -169,4 +161,3 @@ def test_post_logs_invalid_json():
     """Test post logs endpoint with invalid JSON."""
     response = client.post("/errors/logs", json={"attribution_id": MOCK_ATTRIBUTION_ID, "log_stream": "invalid json"})
     assert response.status_code == 400
-

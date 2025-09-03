@@ -118,7 +118,7 @@ pip install langchain-nvidia-ai-endpoints langchain-core pandas
 
 3. Set your NVIDIA API key:
 ```bash
-export NVIDIA_API_KEY="your-api-key-here"
+export NVIDIA_API_KEY="your-api-key-here" # pragma: allowlist secret
 ```
 
 ## Usage
