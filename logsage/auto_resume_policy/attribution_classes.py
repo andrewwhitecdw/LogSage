@@ -50,8 +50,7 @@ class ApplicationData:
         finished: str,
         application_errors_list_iteration: list,
         traceback_dict: dict,
-        training_started: str
-
+        training_started: str,
     ):
         self.application_errors_list_full = application_errors_list_full
         self.application_errors_list_unique = application_errors_list_unique

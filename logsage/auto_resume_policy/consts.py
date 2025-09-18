@@ -37,7 +37,7 @@ ERROR_WORDS = [
     "segmentation fault",
     "connect:",
     "userbuffers.cu",
-    "pushrecv"
+    "pushrecv",
 ]
 
 HARDWARE_WORDS = [

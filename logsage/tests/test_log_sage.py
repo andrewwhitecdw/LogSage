@@ -29,10 +29,10 @@ MOCK_ERROR_ATTRIBUTION = ErrorAttribution(
     application_errors_unique=["error1"],
     syslogs_errors_full=[],
     syslogs_errors_unique=[],
-    auto_resume = "Test auto resume",
-    auto_resume_verbose = "Test auto resume verbose",
-    attribution = "Test attribution",
-    attribution_verbose = "Test attribution verbose",
+    auto_resume="Test auto resume",
+    auto_resume_verbose="Test auto resume verbose",
+    attribution="Test attribution",
+    attribution_verbose="Test attribution verbose",
 )
 MOCK_ERROR_ATTRIBUTION_WITH_JOB_ID = ErrorAttributionWithJobId(
     application_errors_full=["error1", "error2"],
@@ -58,13 +58,13 @@ def mock_return_application_errors():
     """Fixture to mock return_application_errors function."""
     with patch("logsage.auto_resume_policy.log_sage.return_application_errors") as mock:
         mock.return_value = ApplicationData(
-            application_errors_list_full= [("error1", "pattern1", 0), ("error2", "pattern2", 1)],
-            application_errors_list_unique= ["error1"],
-            tm_text_unique= ["error1"],
-            finished= 'yes',
-            application_errors_list_iteration= [("error1", "pattern1", 0), ("error2", "pattern2", 1)],
-            traceback_dict= {},
-            training_started= 'no'
+            application_errors_list_full=[("error1", "pattern1", 0), ("error2", "pattern2", 1)],
+            application_errors_list_unique=["error1"],
+            tm_text_unique=["error1"],
+            finished="yes",
+            application_errors_list_iteration=[("error1", "pattern1", 0), ("error2", "pattern2", 1)],
+            traceback_dict={},
+            training_started="no",
         )
         yield mock
 
@@ -74,8 +74,8 @@ def mock_get_proposed_solution_cat():
     """Fixture to mock get_proposed_solution_cat function."""
     with patch("logsage.auto_resume_policy.log_sage.get_proposed_solution_cat") as mock:
         mock.return_value = (
-            "Test auto resume", # auto-resume test
-            "Test auto resume verbose", # auto-resume verbose test
+            "Test auto resume",  # auto-resume test
+            "Test auto resume verbose",  # auto-resume verbose test
             "Test attribution",  #  # attribution test
             "Test attribution verbose",  # attribution verbose test
             "Test training started",  # training started test
@@ -106,10 +106,10 @@ def test_get_attribution_from_logs_no_errors(mock_llm, mock_return_application_e
         application_errors_list_full=[],
         application_errors_list_unique=[],
         tm_text_unique=[],
-        finished='',
+        finished="",
         application_errors_list_iteration=[],
         traceback_dict={},
-        training_started='no'
+        training_started="no",
     )
 
     result = get_attribution_from_logs(
