@@ -27,11 +27,6 @@ from logsage.auto_resume_policy.error_extraction import return_application_error
 # llm_model = "nvdev/workload-efficiency/llama-3.1-70b-instruct-deterministic"
 llm_function_id = "https://api.nvcf.nvidia.com/v2/nvcf/pexec/functions/8e04ee4f-53a5-4a39-85bd-fd40e635e799"
 
-# setup uvicorn logger
-logger = logging.getLogger("uvicorn.error")
-
-cache_dict = LRUCache(1_000_000)
-
 # Configure logging
 logger = logging.getLogger(__name__)
 
@@ -65,19 +60,23 @@ def get_attribution_from_file(log_path, error_llm, isolation, attribution, verbo
     """Function to return application logs errors and resume policy
 
     Args:
-        log_lines: application logs
-        cache_dict: cache dict
+        log_path: Path to the log file
+        error_llm: Enable LLM error extraction
+        isolation: Enable isolation mode
+        attribution: Enable attribution analysis
+        verbose: Enable verbose output
+
 
     Returns:
-        application logs errors and resume policy
+        ErrorAttribution object with analysis results
     """
-    logger.error("Job processing started")
+    logger.info("Job processing started")
 
     llm = get_llm()
 
     attribution_output = {}
     attribution_output["attribution"] = {}
-    logger.error("Error extraction started")
+    logger.info("Error extraction started")
 
     with open(log_path, encoding="latin-1") as f:
         log_lines = f.readlines()
@@ -277,6 +276,7 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
                 auto_resume_verbose="Bad jobid",
                 attribution="Bad jobid",
                 attribution_verbose="Bad jobid",
+                job_id="Bad jobid",
             )
 
         logger.info(f"Processing attribution ID: {attribution_id}")
@@ -420,12 +420,12 @@ if __name__ == "__main__":
     # main()
 
     ATTRIBUTION = True
-    VERBOSE = False
+    VERBOSE = True
     ERROR_LLM = True
     ISOLATION = True
 
     attribution = get_attribution_from_file(
-        "/Users/helisha/Documents/nvidia_projects/thermal_poc/12B_hybrid_20T_phase1_5208251_date_25-08-23_time_11-53-31.log",
+        "/Users/helisha/Documents/nvidia_projects/thermal_poc/64N@vid2vid_2B_control@seg_720p_t24_spaced_layer4_cr1pt1_hqv4p1_20250823_rectified_flow_image0p5_ctr_refim0p5@p0_1077350_date_25-09-12_time_00-24-26.log",
         ERROR_LLM,
         ISOLATION,
         ATTRIBUTION,

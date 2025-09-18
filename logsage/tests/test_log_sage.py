@@ -4,6 +4,7 @@ import pytest
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
 from logsage.auto_resume_policy.attribution_classes import (
+    ApplicationData,
     AppLogs,
     AppLogsLen,
     AttributionID,
@@ -28,14 +29,20 @@ MOCK_ERROR_ATTRIBUTION = ErrorAttribution(
     application_errors_unique=["error1"],
     syslogs_errors_full=[],
     syslogs_errors_unique=[],
-    attribution="Test attribution",
+    auto_resume = "Test auto resume",
+    auto_resume_verbose = "Test auto resume verbose",
+    attribution = "Test attribution",
+    attribution_verbose = "Test attribution verbose",
 )
 MOCK_ERROR_ATTRIBUTION_WITH_JOB_ID = ErrorAttributionWithJobId(
     application_errors_full=["error1", "error2"],
     application_errors_unique=["error1"],
     syslogs_errors_full=[],
     syslogs_errors_unique=[],
+    auto_resume="Test auto resume",
+    auto_resume_verbose="Test auto resume verbose",
     attribution="Test attribution",
+    attribution_verbose="Test attribution verbose",
     job_id=MOCK_JOB_ID,
 )
 
@@ -49,16 +56,15 @@ def mock_llm():
 @pytest.fixture
 def mock_return_application_errors():
     """Fixture to mock return_application_errors function."""
-    with patch("attribution_analyzer.log_sage.return_application_errors") as mock:
-        mock.return_value = (
-            [("error1", "pattern1", 0), ("error2", "pattern2", 1)],  # application_errors_list_full
-            ["error1"],  # application_errors_list_unique
-            [],  # batch_list
-            "",  # tm_text_unique
-            False,  # finished
-            [],  # application_errors_list_iteration
-            {},  # traceback_dict
-            "JOB NOT STARTED",  # training_started
+    with patch("logsage.auto_resume_policy.log_sage.return_application_errors") as mock:
+        mock.return_value = ApplicationData(
+            application_errors_list_full= [("error1", "pattern1", 0), ("error2", "pattern2", 1)],
+            application_errors_list_unique= ["error1"],
+            tm_text_unique= ["error1"],
+            finished= 'yes',
+            application_errors_list_iteration= [("error1", "pattern1", 0), ("error2", "pattern2", 1)],
+            traceback_dict= {},
+            training_started= 'no'
         )
         yield mock
 
@@ -66,11 +72,13 @@ def mock_return_application_errors():
 @pytest.fixture
 def mock_get_proposed_solution_cat():
     """Fixture to mock get_proposed_solution_cat function."""
-    with patch("attribution_analyzer.log_sage.get_proposed_solution_cat") as mock:
+    with patch("logsage.auto_resume_policy.log_sage.get_proposed_solution_cat") as mock:
         mock.return_value = (
-            "Test attribution",  # solution_cat_proposed
-            "JOB NOT STARTED",  # training_started
-            "test_category",  # error_category
+            "Test auto resume", # auto-resume test
+            "Test auto resume verbose", # auto-resume verbose test
+            "Test attribution",  #  # attribution test
+            "Test attribution verbose",  # attribution verbose test
+            "Test training started",  # training started test
         )
         yield mock
 
@@ -94,15 +102,14 @@ def test_get_attribution_from_logs_success(mock_llm, mock_return_application_err
 
 def test_get_attribution_from_logs_no_errors(mock_llm, mock_return_application_errors):
     """Test attribution extraction when no errors are found."""
-    mock_return_application_errors.return_value = (
-        [],  # application_errors_list_full
-        [],  # application_errors_list_unique
-        [],  # batch_list
-        "",  # tm_text_unique
-        False,  # finished
-        [],  # application_errors_list_iteration
-        {},  # traceback_dict
-        "JOB NOT STARTED",  # training_started
+    mock_return_application_errors.return_value = ApplicationData(
+        application_errors_list_full=[],
+        application_errors_list_unique=[],
+        tm_text_unique=[],
+        finished='',
+        application_errors_list_iteration=[],
+        traceback_dict={},
+        training_started='no'
     )
 
     result = get_attribution_from_logs(
@@ -113,7 +120,7 @@ def test_get_attribution_from_logs_no_errors(mock_llm, mock_return_application_e
     )
 
     assert isinstance(result, ErrorAttribution)
-    assert result.attribution == "Errors not found"
+    assert result.auto_resume == "Errors not found"
     assert not result.application_errors_full
     assert not result.application_errors_unique
 
@@ -159,6 +166,7 @@ def test_get_attribution_from_attribution_id_invalid_id(mock_llm):
     result = get_attribution_from_attribution_id(mock_llm, "invalid-id")
 
     assert isinstance(result, ErrorAttributionWithJobId)
+    assert result.auto_resume == "Bad jobid"
     assert result.attribution == "Bad jobid"
     assert result.job_id == "Bad jobid"
     assert not result.application_errors_full

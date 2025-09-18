@@ -30,15 +30,28 @@ class LRUCache:
 
 
 class ApplicationData:
+    """Container for application error analysis data.
+
+    Attributes:
+        application_errors_list_full: Complete list of application errors
+        application_errors_list_unique: Unique application errors
+        tm_text_unique: Unique text messages
+        finished: Job completion status
+        application_errors_list_iteration: Errors by iteration
+        traceback_dict: Dictionary of tracebacks
+        training_started: Training status indicator
+    """
+
     def __init__(
         self,
-        application_errors_list_full,
-        application_errors_list_unique,
-        tm_text_unique,
-        finished,
-        application_errors_list_iteration,
-        traceback_dict,
-        training_started,
+        application_errors_list_full: list,
+        application_errors_list_unique: list,
+        tm_text_unique: list,
+        finished: str,
+        application_errors_list_iteration: list,
+        traceback_dict: dict,
+        training_started: str
+
     ):
         self.application_errors_list_full = application_errors_list_full
         self.application_errors_list_unique = application_errors_list_unique

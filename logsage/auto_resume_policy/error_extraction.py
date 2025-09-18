@@ -363,7 +363,7 @@ def add_rank_in_beginning(tm_text: list) -> list:
 
 def return_application_errors(
     llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCache, error_llm: bool = False
-) -> tuple[list[str], list[str], list[str], list[str], str, list[str], dict, str]:
+) -> ApplicationData:
     """Function returns application errors
 
     Args:
@@ -627,7 +627,7 @@ def return_application_errors(
 
 def return_application_errors_directory(
     llm: ChatNVIDIA, tm_texts: list, cache_dict: LRUCache, error_llm=False, directory=False
-) -> tuple[list[str], list[str], list[str], list[str], str, list[str], dict, str]:
+) -> ApplicationData:
     """Function returns application errors
 
     Args:
