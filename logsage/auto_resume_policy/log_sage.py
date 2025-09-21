@@ -24,9 +24,6 @@ from logsage.auto_resume_policy.consts import llm_model
 from logsage.auto_resume_policy.error_attribution import get_proposed_solution_cat
 from logsage.auto_resume_policy.error_extraction import return_application_errors
 
-# llm_model = "nvdev/workload-efficiency/llama-3.1-70b-instruct-deterministic"
-llm_function_id = "https://api.nvcf.nvidia.com/v2/nvcf/pexec/functions/8e04ee4f-53a5-4a39-85bd-fd40e635e799"
-
 # Configure logging
 logger = logging.getLogger(__name__)
 
@@ -38,10 +35,10 @@ attributionid_jobid_dict: dict[str, str] = {}
 
 # App configuration
 class Config:
-    ATTRIBUTION = True
-    VERBOSE = True
-    ERROR_LLM = True
-    ISOLATION = True
+    ATTRIBUTION = os.environ.get("LOGSAGE_ATTRIBUTION", "true").lower() == "true"
+    VERBOSE = os.environ.get("LOGSAGE_VERBOSE", "true").lower() == "true"
+    ERROR_LLM = os.environ.get("LOGSAGE_ERROR_LLM", "true").lower() == "true"
+    ISOLATION = os.environ.get("LOGSAGE_ISOLATION", "true").lower() == "true"
     NVIDIA_API_KEY: str = os.environ.get("NVIDIA_API_KEY", "")
 
 
@@ -49,11 +46,10 @@ config = Config()
 
 
 def get_llm():
-    """Get cached LLM instance."""
-    # return ChatNVIDIA(model=llm_model,endpoint=llm_function_id,api_key=os.getenv("NVIDIA_API_KEY"),temperature = 0.0,top_p = 1,max_tokens = 50000)#ChatNVIDIA(model=consts.llm_model, api_key=os.getenv("NVAPI_KEY"), top_p=1, top_k=1, temperature=0, seed=0)
+    """Get LLM instance."""
     return ChatNVIDIA(
         model=llm_model, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000
-    )  # ChatNVIDIA(model=consts.llm_model, api_key=os.getenv("NVAPI_KEY"), top_p=1, top_k=1, temperature=0, seed=0)
+    )
 
 
 def get_attribution_from_file(log_path, error_llm, isolation, attribution, verbose):
@@ -97,14 +93,12 @@ def get_attribution_from_file(log_path, error_llm, isolation, attribution, verbo
             attribution_verbose="",
         )
     logger.info("Policy suggestion started")
-    print("------------- Error attribution started -------------")
+    logger.info("------------- Error attribution started -------------")
     auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
         get_proposed_solution_cat(llm, app_data, isolation, attribution, verbose)
     )
 
     logger.info(auto_resume_output)
-
-    print(auto_resume_output)
 
     return ErrorAttribution(
         application_errors_full=application_errors_full,
@@ -133,13 +127,12 @@ def get_attribution_from_directory(directory_path):
 
     output = {}
 
-    import glob
-
+    from pathlib import Path
     # Get all files matching pattern log_<rank>.txt
-    log_files = glob.glob(directory_path + "/log_*.txt")
+    log_files = list(Path(directory_path).glob("log_*.txt"))
     log_lines = []
     for file_path in log_files:
-        logger.error(f"Processing file: {file_path}")
+        logger.info(f"Processing file: {file_path}")
 
         # Extract rank from filename
         filename = os.path.basename(file_path)
@@ -150,11 +143,10 @@ def get_attribution_from_directory(directory_path):
                 lines = f.readlines()
 
             updated_lines = [f"{rank}: {line}" for line in lines]
-            print()
 
             log_lines.extend(updated_lines)
 
-            logger.error(f"Error extraction started for: {filename}")
+            logger.info(f"Error extraction started for: {filename}")
 
         except Exception as e:
             logger.error(f"Failed to process {filename}: {e}")
@@ -174,12 +166,11 @@ def get_attribution_from_directory(directory_path):
             attribution="",
         )
     logger.info("Policy suggestion started")
-    print("------------- Error attribution started -------------")
+    logger.info("------------- Error attribution started -------------")
     solution_cat_proposed, training_started = get_proposed_solution_cat(llm, app_data, directory)
 
     logger.info(solution_cat_proposed)
 
-    print(solution_cat_proposed)
 
     return ErrorAttribution(
         application_errors_full=application_errors_full,
@@ -226,14 +217,13 @@ def get_attribution_from_logs(
                 attribution_verbose="",
             )
         logger.info("Policy suggestion started")
-        print("------------- Error attribution started -------------")
+        logger.info("------------- Error attribution started -------------")
         auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
             get_proposed_solution_cat(llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
         )
 
         logger.info(auto_resume_output)
 
-        print(auto_resume_output)
 
         return ErrorAttribution(
             application_errors_full=application_errors_full,
@@ -266,7 +256,7 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
     """
     try:
         if attribution_id not in attributionid_jobid_dict or attribution_id not in logs_dict:
-            logger.error(f"Invalid attribution ID: {attribution_id}")
+            logger.info(f"Invalid attribution ID: {attribution_id}")
             return ErrorAttributionWithJobId(
                 application_errors_full=[],
                 application_errors_unique=[],
@@ -372,7 +362,7 @@ def append_logs(attribution_id: str, app_logs: AppLogs) -> AppLogsLen:
     """
     try:
         if attribution_id not in attributionid_jobid_dict or attribution_id not in logs_dict:
-            logger.error(f"Invalid attribution ID: {attribution_id}")
+            logger.info(f"Invalid attribution ID: {attribution_id}")
             return AppLogsLen(lines_len=0)
 
         logs_dict[attribution_id].extend(app_logs.lines)
@@ -419,20 +409,19 @@ def main():
 if __name__ == "__main__":
     # main()
 
-    ATTRIBUTION = True
+    ATTRIBUTION = False
     VERBOSE = True
-    ERROR_LLM = True
-    ISOLATION = True
+    ERROR_LLM = False
+    ISOLATION = False
     import time
 
     s_t = time.time()
     attribution = get_attribution_from_file(
-        "/Users/helisha/Documents/nvidia_projects/thermal_poc/12B_hybrid_20T_phase1_5066686_date_25-08-15_time_17-35-27.log",
+        "/Users/helisha/Documents/nvidia_projects/thermal_poc/3B_hybrid_moe_25T_phase1_5725741_date_25-09-18_time_13-55-09.log",
         ERROR_LLM,
         ISOLATION,
         ATTRIBUTION,
         VERBOSE,
     )
-    print("TIME: ", time.time() - s_t)
+    logger.info("TIME: ", time.time() - s_t)
 
-    print()

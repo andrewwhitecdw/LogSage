@@ -225,14 +225,14 @@ def get_proposed_solution_cat(
         # identify the faulty node
         uniques, patterns = get_first_strings(app_data.application_errors_list_full)
         # Find cordon nodes
-        if isolation == True:
+        if isolation:
             result_sol = (
                 get_cordon_nodes(llm, app_data, uniques, patterns, attribution, verbose, directory),
                 app_data.training_started,
             )
             attribution_output = ""
             if "TEMPORAL ISOLATION" in result_sol[0]:
-                if attribution == True:
+                if attribution:
                     attribution_output = "Hardware"
 
             if isinstance(result_sol[0], tuple):
@@ -242,7 +242,7 @@ def get_proposed_solution_cat(
                 auto_resume_output = result_sol[0].split("\n")[0]
                 auto_resume_explanation = result_sol[0].split("\n")[1]
 
-            if verbose == True:
+            if verbose:
                 result_sol = (
                     auto_resume_output,
                     auto_resume_explanation,
@@ -324,13 +324,13 @@ def get_proposed_solution_policies(
         )
 
     end_iteration = check_end_iteration(application_log)
-    if end_iteration == True:
-        if verbose == True:
+    if end_iteration:
+        if verbose:
             return "RESTART IMMEDIATE", "The errors are not fatal", "", "", app_data.training_started
         return "RESTART IMMEDIATE", "", "", "", app_data.training_started
     application_log = sanitize_log_text(application_log)
     if len(application_log) == 0:
-        if verbose == True:
+        if verbose:
             return "RESTART IMMEDIATE", "The errors are not fatal", "", "", app_data.training_started
         return "RESTART IMMEDIATE", "", "", "", app_data.training_started
 
@@ -474,7 +474,7 @@ def get_proposed_solution_policies(
     logger.info("Policy suggestion ended")
 
     attribution_dict = extract_attribution_explanation(result_proposed_sol)
-    if verbose == True:
+    if verbose:
         return (
             result_sol.split("\n")[0],
             result_sol.split("\n")[1],
@@ -1011,7 +1011,7 @@ def get_cordon_nodes(
         Additional information: {training_started_text}, take it in consideration when suggesting to cordon or not. If the errors happened before the the job training running  - probably you don't have to cordon the nodes.
 
         """
-        if len(errors_list_hardware_full) > 0 and gpu_ranks_flag == True:
+        if len(errors_list_hardware_full) > 0 and gpu_ranks_flag:
             application_log_hardware = compress_application_log_2(errors_list_hardware_full)
         if len(errors_list_hardware_full) > 0 and gpu_ranks_flag == False:
             application_log_hardware = "\n".join([error[0] for error in errors_list_hardware_full])
@@ -1094,19 +1094,12 @@ def get_cordon_nodes(
                         if len(nodes_connections[node]) > 1:
                             multiple_flag = True
                     cordon_nodes = [key for key in nodes_connections.keys()]
-                    if multiple_flag == True and check_less_three(cordon_nodes) == True:
+                    if multiple_flag and check_less_three(cordon_nodes):
                         result_isolate = "TEMPORAL ISOLATION + RESTART\n"
                         for node in nodes_connections:
                             result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
                         logger.info("Nodes cordoning ended")
                         return result_isolate
-                    # else:
-                    #    cordon_nodes = [key for key in nodes_connections.keys()]
-                    #    if check_less_three(cordon_nodes) == True:
-                    #        result_isolate = "Shuffling ambiguous nodes:\n"
-                    #        for node in cordon_nodes:
-                    #            result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
-                    #        return result_isolate
 
                 # Propose auto-resume based LLM
 
@@ -1196,7 +1189,7 @@ def get_cordon_nodes(
                         cordon_nodes = {k: v for k, v in cordon_nodes.items() if v > 80}
                     else:
                         cordon_nodes = {k: v for k, v in cordon_nodes.items() if v >= 80}
-                    if multiple_flag == True:
+                    if multiple_flag:
                         nodes_connections_prime = list(nodes_connections.keys())
                         nodes_connections_sub = [item for sublist in nodes_connections.values() for item in sublist]
                         for node in nodes_connections_prime:
@@ -1204,7 +1197,7 @@ def get_cordon_nodes(
                         for node in cordon_nodes:
                             if node in nodes_connections_sub and node not in nodes_connections_prime:
                                 cordon_nodes[node] = -1
-                    if check_less_three(cordon_nodes) == True:
+                    if check_less_three(cordon_nodes):
                         result_isolate = "TEMPORAL ISOLATION + RESTART\n"
                         for node in cordon_nodes:
                             if node in cordon_justification:
@@ -1249,7 +1242,7 @@ def get_cordon_nodes(
                         cordon_nodes = {k: v for k, v in cordon_nodes.items() if v > 80}
                     else:
                         cordon_nodes = {k: v for k, v in cordon_nodes.items() if v >= 80}
-                    if check_less_three(cordon_nodes) == True:
+                    if check_less_three(cordon_nodes):
                         result_isolate = "TEMPORAL ISOLATION + RESTART\n"
                         for node in cordon_nodes:
                             if node in cordon_justification:
@@ -1272,21 +1265,12 @@ def get_cordon_nodes(
                     if len(nodes_connections[node]) > 1:
                         multiple_flag = True
                 cordon_nodes = [key for key in nodes_connections.keys()]
-                if multiple_flag == True and check_less_three(cordon_nodes) == True:
+                if multiple_flag and check_less_three(cordon_nodes):
                     result_isolate = "TEMPORAL ISOLATION + RESTART\n"
                     for node in nodes_connections:
                         result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
                     logger.info("Nodes cordoning ended")
                     return result_isolate
-                # else:
-
-                #    cordon_nodes = [key for key in nodes_connections.keys()]
-                #    if check_less_three(cordon_nodes) == True:
-                #        result_isolate = "Shuffling ambiguous nodes:\n"
-                #        for node in cordon_nodes:
-                #            result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
-                #        logger.info(f"Nodes cordoning ended")
-                #        return result_isolate
 
             result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose, directory)
             return result_sol

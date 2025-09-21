@@ -47,7 +47,7 @@ from logsage.auto_resume_policy.utils import (
 )
 
 # setup uvicorn logger
-logger = logging.getLogger("uvicorn.error")
+logger = logging.getLogger(__name__)
 
 import requests
 
@@ -471,7 +471,7 @@ def return_application_errors(
                 tm_text_iteration_pattern = [line_pattern]
                 flag_iteration = True
                 continue
-            if flag_iteration == True:
+            if flag_iteration:
                 tm_text_iteration.append(tm_text_original[i])
                 tm_text_iteration_pattern.append(line_pattern)
 
@@ -543,7 +543,7 @@ def return_application_errors(
     batch_list = []
 
     # Create batches for errors extraction based LLM
-    if len(tm_text_llm) > 0 and error_llm == True:
+    if len(tm_text_llm) > 0 and error_llm:
         batch_list, batch_list_pattern, batch_list_long = create_batches_long(
             tm_text_llm, tm_text_llm_pattern, max_batch_length=BATCH_WIDTH
         )
@@ -809,7 +809,7 @@ def return_application_errors_directory(
     batch_list = []
 
     # Create batches for errors extraction based LLM
-    if len(tm_text_llm) > 0 and error_llm == True:
+    if len(tm_text_llm) > 0 and error_llm:
         batch_list, batch_list_pattern, batch_list_long = create_batches_long(
             tm_text_llm, tm_text_llm_pattern, max_batch_length=BATCH_WIDTH
         )
