@@ -124,7 +124,7 @@ class TestApplicationData:
             "finished": "yes - completed",
             "application_errors_list_iteration": [("error1", 1), ("error2", 2)],
             "traceback_dict": {"error1": "traceback1"},
-            "training_started": "yes"
+            "training_started": "yes",
         }
 
         app_data = ApplicationData(**test_data)
@@ -147,7 +147,7 @@ class TestErrorAttribution:
             auto_resume="restart",
             auto_resume_verbose="Restart the job",
             attribution="Hardware error",
-            attribution_verbose="Hardware error detected on node X"
+            attribution_verbose="Hardware error detected on node X",
         )
 
         assert error_attr.application_errors_full == []
@@ -169,7 +169,7 @@ class TestErrorAttribution:
             auto_resume="stop",
             auto_resume_verbose="Stop the job for investigation",
             attribution="Configuration error",
-            attribution_verbose="Invalid configuration detected"
+            attribution_verbose="Invalid configuration detected",
         )
 
         assert error_attr.application_errors_full == ["error1", "error2"]
@@ -190,7 +190,7 @@ class TestErrorAttributionWithJobId:
             auto_resume_verbose="Restart the job",
             attribution="Hardware error",
             attribution_verbose="Hardware error on node",
-            job_id="12345"
+            job_id="12345",
         )
 
         assert error_attr.job_id == "12345"
@@ -203,10 +203,7 @@ class TestJobLogsResult:
 
     def test_init_with_defaults(self):
         """Test JobLogsResult initialization with defaults"""
-        result = JobLogsResult(
-            job_id=12345,
-            cluster_name="cluster1"
-        )
+        result = JobLogsResult(job_id=12345, cluster_name="cluster1")
 
         assert result.job_id == 12345
         assert result.cluster_name == "cluster1"
@@ -215,11 +212,7 @@ class TestJobLogsResult:
     def test_init_with_log_lines(self):
         """Test JobLogsResult initialization with log lines"""
         log_lines = ["log line 1", "log line 2"]
-        result = JobLogsResult(
-            job_id=12345,
-            cluster_name="cluster1",
-            log_lines=log_lines
-        )
+        result = JobLogsResult(job_id=12345, cluster_name="cluster1", log_lines=log_lines)
 
         assert result.job_id == 12345
         assert result.cluster_name == "cluster1"
@@ -288,10 +281,7 @@ class TestLogsRequest:
 
     def test_init(self):
         """Test LogsRequest initialization"""
-        req = LogsRequest(
-            attribution_id="test-id-789",
-            log_stream="application"
-        )
+        req = LogsRequest(attribution_id="test-id-789", log_stream="application")
         assert req.attribution_id == "test-id-789"
         assert req.log_stream == "application"
 

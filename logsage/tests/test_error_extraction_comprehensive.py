@@ -21,12 +21,7 @@ class TestTextExtraction:
 
     def test_extract_ranks(self):
         """Test rank extraction from log lines"""
-        lines = [
-            "0: Error on rank 0",
-            "12: Warning from rank 12",
-            "7: Message from GPU",
-            "5: No ranks here"
-        ]
+        lines = ["0: Error on rank 0", "12: Warning from rank 12", "7: Message from GPU", "5: No ranks here"]
 
         ranks = [str(rank) for rank in extract_ranks(lines)]
 
@@ -34,12 +29,7 @@ class TestTextExtraction:
 
     def test_extract_numbers(self):
         """Test number extraction from log lines"""
-        lines = [
-            "123: Error code 123",
-            "8: Temperature: 98.6",
-            "284: Count: 1,234",
-            "56: No numbers here"
-        ]
+        lines = ["123: Error code 123", "8: Temperature: 98.6", "284: Count: 1,234", "56: No numbers here"]
 
         numbers = extract_numbers(lines)
 
@@ -67,17 +57,13 @@ class TestTextExtraction:
         assert "Error B" in result
         assert len(result) == 3
 
+
 class TestLogProcessing:
     """Test cases for log processing functions"""
 
     def test_add_rank_in_beginning(self):
         """Test adding rank information to log lines"""
-        tm_text = [
-            "Regular log line",
-            "[rank0]: Error occurred",
-            "[2025-01-01][rank5]: Warning",
-            "No rank info"
-        ]
+        tm_text = ["Regular log line", "[rank0]: Error occurred", "[2025-01-01][rank5]: Warning", "No rank info"]
 
         result = add_rank_in_beginning(tm_text)
 
@@ -85,20 +71,15 @@ class TestLogProcessing:
         assert any("rank0" in line for line in result)
         assert any("rank5" in line for line in result)
 
+
 class TestErrorValidation:
     """Test cases for error validation functions"""
 
     def test_check_real_error(self):
         """Test checking if errors are real"""
-        mock_llm = FakeListLLM(
-            batch_responses=[],
-            invoke_response=["Yes, this is a real error"]
-        )
+        mock_llm = FakeListLLM(batch_responses=[], invoke_response=["Yes, this is a real error"])
 
-        errors = [
-            ("ERROR: Connection timeout", "template1", 1),
-            ("INFO: Server started", "template2", 2)
-        ]
+        errors = [("ERROR: Connection timeout", "template1", 1), ("INFO: Server started", "template2", 2)]
 
         result = check_real_error(mock_llm, errors)
 
@@ -106,10 +87,7 @@ class TestErrorValidation:
 
     def test_check_crash(self):
         """Test checking if application crashed"""
-        mock_llm = FakeListLLM(
-            batch_responses=[],
-            invoke_response=["Yes, the application crashed"]
-        )
+        mock_llm = FakeListLLM(batch_responses=[], invoke_response=["Yes, the application crashed"])
 
         app_log = """
         Application starting...
@@ -128,7 +106,7 @@ class TestEdgeCases:
 
     def test_empty_log_processing(self):
         """Test processing empty logs"""
-        with patch('logsage.auto_resume_policy.error_extraction.return_application_errors') as mock_return:
+        with patch("logsage.auto_resume_policy.error_extraction.return_application_errors") as mock_return:
             mock_app_data = ApplicationData(
                 application_errors_list_full=[],
                 application_errors_list_unique=[],
@@ -136,7 +114,7 @@ class TestEdgeCases:
                 finished="yes - no content",
                 application_errors_list_iteration=[],
                 traceback_dict={},
-                training_started="no"
+                training_started="no",
             )
             mock_return.return_value = mock_app_data
 
@@ -152,7 +130,7 @@ class TestEdgeCases:
             "",
             "Valid line",
             123,  # Non-string
-            "Another valid line"
+            "Another valid line",
         ]
 
         # Functions should handle these gracefully

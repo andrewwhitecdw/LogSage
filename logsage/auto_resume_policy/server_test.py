@@ -64,7 +64,9 @@ def extract_errors_attribution_from_logs(log: AppLogs) -> ErrorAttribution:
     return error_attribution
 
 
-log_path = "/Users/helisha/Documents/nvidia_projects/thermal_poc/12B_hybrid_20T_phase1_5066686_date_25-08-15_time_17-35-27.log"
+log_path = (
+    "/Users/helisha/Documents/nvidia_projects/thermal_poc/12B_hybrid_20T_phase1_5066686_date_25-08-15_time_17-35-27.log"
+)
 
 with open(log_path, encoding="latin-1") as f:
     tm_text = f.readlines()

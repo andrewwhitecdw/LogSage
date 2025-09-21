@@ -424,6 +424,7 @@ if __name__ == "__main__":
     ERROR_LLM = True
     ISOLATION = True
     import time
+
     s_t = time.time()
     attribution = get_attribution_from_file(
         "/Users/helisha/Documents/nvidia_projects/thermal_poc/12B_hybrid_20T_phase1_5066686_date_25-08-15_time_17-35-27.log",
@@ -432,6 +433,6 @@ if __name__ == "__main__":
         ATTRIBUTION,
         VERBOSE,
     )
-    print("TIME: ",time.time() - s_t)
+    print("TIME: ", time.time() - s_t)
 
     print()

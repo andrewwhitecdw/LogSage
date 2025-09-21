@@ -42,7 +42,10 @@ class TestNumberConversions:
     def test_convert_numbers_to_token(self):
         """Test converting numbers to tokens"""
         assert convert_numbers_to_token("Error at line 123") == "Error at line <NUMBER>"
-        assert convert_numbers_to_token("Values: 1.23, 4.56, 789") == 'Values: <NUMBER>.<NUMBER>, <NUMBER>.<NUMBER>, <NUMBER>'
+        assert (
+            convert_numbers_to_token("Values: 1.23, 4.56, 789")
+            == "Values: <NUMBER>.<NUMBER>, <NUMBER>.<NUMBER>, <NUMBER>"
+        )
         assert convert_numbers_to_token("No numbers here") == "No numbers here"
         assert convert_numbers_to_token("Mix123text456") == "Mix<NUMBER>text<NUMBER>"
 
@@ -64,14 +67,14 @@ class TestTextProcessing:
 
     def test_replace_quoted_text_with_token(self):
         """Test replacing quoted text"""
-        assert replace_quoted_text_with_token('Error: "file not found"') == 'Error: <TEXT>'
+        assert replace_quoted_text_with_token('Error: "file not found"') == "Error: <TEXT>"
         assert replace_quoted_text_with_token("Message: 'hello world'") == "Message: <TEXT>"
-        assert replace_quoted_text_with_token('Both "double" and \'single\'') == 'Both <TEXT> and <TEXT>'
+        assert replace_quoted_text_with_token("Both \"double\" and 'single'") == "Both <TEXT> and <TEXT>"
         assert replace_quoted_text_with_token("No quotes here") == "No quotes here"
 
     def test_add_spaces_around_punctuation(self):
         """Test adding spaces around punctuation"""
-        assert add_spaces_around_punctuation("Hello,world!") == 'Hello , world !'
+        assert add_spaces_around_punctuation("Hello,world!") == "Hello , world !"
         assert add_spaces_around_punctuation("test@example.com") == "test @ example . com"
         assert add_spaces_around_punctuation("a+b=c") == "a + b = c"
         assert add_spaces_around_punctuation("Already spaced .") == "Already spaced ."
@@ -111,19 +114,19 @@ class TestBatchCreation:
         batches = create_batches(items, items)
 
         assert len(batches) == 2
-        assert batches[0] == ['\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9']
-        assert batches[1] == ['\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9']
+        assert batches[0] == ["\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9"]
+        assert batches[1] == ["\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9"]
 
     def test_create_batches_empty(self):
         """Test creating batches with empty list"""
         batches = create_batches([], [])
-        assert batches == ([],[])
+        assert batches == ([], [])
 
     def test_create_batches_single(self):
         """Test creating batches with single item"""
-        batches = create_batches(['1'], ['<Number>'])
-        assert batches[0] == ['\n1']
-        assert batches[1] == ['\n<Number>']
+        batches = create_batches(["1"], ["<Number>"])
+        assert batches[0] == ["\n1"]
+        assert batches[1] == ["\n<Number>"]
 
     def test_create_batches_long(self):
         """Test creating batches for long content"""
@@ -184,7 +187,11 @@ class TestSimilarityFunctions:
 
     def test_is_95_percent_similar_with_duplicates(self):
         """Test 95% similarity check"""
-        text_list = ["a b c d e f g h i j k error error at line 123", "a b c d e f g h i j k error error at line 124", "a b c d e f g h i j k error warning at line 100"]
+        text_list = [
+            "a b c d e f g h i j k error error at line 123",
+            "a b c d e f g h i j k error error at line 124",
+            "a b c d e f g h i j k error warning at line 100",
+        ]
 
         # Should be very similar after cleaning
         assert is_95_percent_similar_with_duplicates("a b c d e f g h i j k error error at line 125", text_list) is True
@@ -225,8 +232,8 @@ class TestExtractionFunctions:
 Justification: The errors indicate a clear hardware issue, specifically with the InfiniBand (IB) network. The repeated "Got completion from peer" warnings with status codes 12 and 5, and vendor error codes 129 and 249, suggest a problem with the IB connection. Additionally, the watchdog timeout errors and collective operation timeouts point to a hardware-related issue. The fact that these errors occurred before the job training started running suggests that the issue is not related to the job itself, but rather with the underlying hardware or network. The high confidence in the HARDWARE category is due to the specific error messages and the fact that "Got completion from peer" is a strong indication of a hardware issue. The low confidence in the other categories is due to the lack of evidence pointing to those specific issues."""
 
         result = extract_category_attribution(text)
-        assert "HARDWARE" in result['Categorization']
-        assert "LACK OF RESOURCE" in result['Categorization']
+        assert "HARDWARE" in result["Categorization"]
+        assert "LACK OF RESOURCE" in result["Categorization"]
 
 
 class TestIterationFunctions:
@@ -246,7 +253,7 @@ class TestIterationFunctions:
             ("error2", "template2", 200),
             ("iter_speed", "iter_speed", 250),
             ("error3", "template3", 300),
-            ("error4", "template1", 400)
+            ("error4", "template1", 400),
         ]
 
         # Get templates before last 2 iterations (before 300)
@@ -261,11 +268,7 @@ class TestUtilityFunctions:
 
     def test_dict_to_long_text(self):
         """Test converting dict to formatted text"""
-        test_dict = {
-            "key1": "value1",
-            "key2": "value2",
-            "nested": {"inner": "value3"}
-        }
+        test_dict = {"key1": "value1", "key2": "value2", "nested": {"inner": "value3"}}
 
         result = dict_to_long_text(test_dict)
         assert "Key1: value1" in result
@@ -275,22 +278,16 @@ class TestUtilityFunctions:
 
     def test_round_robin_ordering(self):
         """Test round-robin ordering"""
-        data = [
-            "1: A1",
-            "1: B1",
-            "1: C1",
-            "2: C2",
-            "3: C3"
-        ]
+        data = ["1: A1", "1: B1", "1: C1", "2: C2", "3: C3"]
 
         result = round_robin_ordering(data)
-        expected = ['1: A1', '2: C2', '3: C3', '1: B1', '1: C1']
+        expected = ["1: A1", "2: C2", "3: C3", "1: B1", "1: C1"]
         assert result == expected
 
     def test_node_to_rank(self):
         """Test node to rank conversion"""
-        assert node_to_rank("node2") == 'ranks16-23'
-        assert node_to_rank("node100") == 'ranks800-807'
+        assert node_to_rank("node2") == "ranks16-23"
+        assert node_to_rank("node100") == "ranks800-807"
 
     def test_check_finished(self):
         """Test checking if job finished"""
@@ -312,12 +309,7 @@ class TestErrorFiltering:
 
     def test_remove_not_errors(self):
         """Test removing non-errors"""
-        errors = [
-            "Real error: file not found",
-            "This is just info",
-            "Another error occurred",
-            "Success message"
-        ]
+        errors = ["Real error: file not found", "This is just info", "Another error occurred", "Success message"]
 
         filtered = remove_not_errors(errors)
         # Function should filter based on error patterns
@@ -333,12 +325,7 @@ class TestErrorFiltering:
 
     def test_get_regex_errors(self):
         """Test extracting errors using regex"""
-        errors = [
-            "ERROR: File not found",
-            "Warning: Low memory",
-            "Error: System failure",
-            "Info: Starting process"
-        ]
+        errors = ["ERROR: File not found", "Warning: Low memory", "Error: System failure", "Info: Starting process"]
 
         regex_errors = get_regex_errors(errors)
         # Should match ERROR and FATAL patterns
@@ -351,7 +338,7 @@ class TestErrorFiltering:
             "GPU error detected",
             "uncorrectable ECC error encountered on device 0",
             "Software bug found",
-            "Memory hardware failure"
+            "Memory hardware failure",
         ]
 
         hw_errors = get_hardware_regex_errors(errors)
@@ -361,12 +348,7 @@ class TestErrorFiltering:
 
     def test_get_not_hardware_regex_errors(self):
         """Test extracting non-hardware errors"""
-        errors = [
-            "GPU error detected",
-            "Software exception raised",
-            "Configuration mismatch",
-            "Network timeout"
-        ]
+        errors = ["GPU error detected", "Software exception raised", "Configuration mismatch", "Network timeout"]
 
         non_hw_errors = get_not_hardware_regex_errors(errors)
         # Should exclude hardware-related errors
@@ -381,11 +363,11 @@ class TestCompressionFunctions:
         errors = [
             ("Error 1" * 100, "template1", 1),
             ("Error 2" * 100, "template2", 2),
-            ("Error 3" * 100, "template3", 3)
+            ("Error 3" * 100, "template3", 3),
         ]
 
         compressed = compress_application_log(errors, compress_length=500)
-        assert len(compressed) <= sum(len(e[0])+1 for e in errors)
+        assert len(compressed) <= sum(len(e[0]) + 1 for e in errors)
         assert "Error 1" in compressed
         assert "Error 2" in compressed
 
@@ -394,7 +376,7 @@ class TestCompressionFunctions:
         errors = [
             ("Short error 1", "template1", 1),
             ("Short error 2", "template2", 2),
-            ("Very long error " * 50, "template3", 3)
+            ("Very long error " * 50, "template3", 3),
         ]
 
         compressed = compress_application_log_2(errors, compress_length=200)

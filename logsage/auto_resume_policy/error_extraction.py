@@ -192,6 +192,7 @@ def get_texts_for_first_unique_cluster(texts: list, cluster_ids: list) -> list:
 
     return result_texts
 
+
 def create_drain_clusters(
     tm_text: list, tm_text_original: list
 ) -> tuple[list[str], list[str], list[str], list[str], dict, dict]:
@@ -213,7 +214,7 @@ def create_drain_clusters(
         actual.append(cluster.get_template())
         clusters.append(cluster.cluster_id)
 
-    tm_text = get_texts_for_first_unique_cluster(tm_text, clusters)#get_longest_texts_per_cluster(tm_text, clusters)
+    tm_text = get_texts_for_first_unique_cluster(tm_text, clusters)  # get_longest_texts_per_cluster(tm_text, clusters)
 
     error_full = tm_text.copy()
 
@@ -436,12 +437,19 @@ def return_application_errors(
     )
 
     tm_text_iteration_check = [tm_text[i] for i in range(len(tm_text)) if "<NUMBER> / <NUMBER>" in tm_text_pattern[i]]
-    tm_text_iteration_pattern_check = [tm_text_pattern[i] for i in range(len(tm_text_pattern)) if
-                                       "<NUMBER> / <NUMBER>" in tm_text_pattern[i]]
-    tm_text_iteration_pattern_check = [tm_text_iteration_pattern_check[i] for i in
-                                       range(len(tm_text_iteration_pattern_check)) if
-                                       check_if_iteration(tm_text_iteration_check[i]) == False]
-    tm_text_iteration_check = [tm_text_iteration_check[i] for i in range(len(tm_text_iteration_check)) if check_if_iteration(tm_text_iteration_check[i])==False]
+    tm_text_iteration_pattern_check = [
+        tm_text_pattern[i] for i in range(len(tm_text_pattern)) if "<NUMBER> / <NUMBER>" in tm_text_pattern[i]
+    ]
+    tm_text_iteration_pattern_check = [
+        tm_text_iteration_pattern_check[i]
+        for i in range(len(tm_text_iteration_pattern_check))
+        if check_if_iteration(tm_text_iteration_check[i]) == False
+    ]
+    tm_text_iteration_check = [
+        tm_text_iteration_check[i]
+        for i in range(len(tm_text_iteration_check))
+        if check_if_iteration(tm_text_iteration_check[i]) == False
+    ]
 
     prompt_iteration = ChatPromptTemplate.from_template(template_app_iteration)
 
@@ -452,10 +460,10 @@ def return_application_errors(
 
     tm_text_iteration_pattern = []
     for i, iteration_answer in enumerate(iteration_answer_list):
-        if iteration_answer == 'yes':
+        if iteration_answer == "yes":
             tm_text_iteration_pattern.append(tm_text_iteration_pattern_check[i])
 
-    if iteration_flag == False and len(tm_text_iteration_pattern)>0:
+    if iteration_flag == False and len(tm_text_iteration_pattern) > 0:
         flag_iteration = False
         for i, line_pattern in enumerate(tm_text_pattern_original):
             if line_pattern in tm_text_iteration_pattern and flag_iteration == False:
@@ -486,7 +494,6 @@ def return_application_errors(
         tm_text_short = [text[:BATCH_WIDTH] for text in tm_text]
         dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern, strict=False))
         dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
-
 
     logger.info(f"Number of unique lines {len(tm_text)}")
     logger.info(f"Number of lines in cache {cache_dict.length()}")
@@ -1030,6 +1037,7 @@ def check_crash(llm: ChatNVIDIA, application_log: str) -> str:
     result_app_error = application_app.invoke(template_application_error)
 
     return result_app_error
+
 
 def check_finish(llm: ChatNVIDIA, application_log: str) -> str:
     """Function uses LLM to decide if the errors are real errors
