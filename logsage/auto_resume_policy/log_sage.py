@@ -47,9 +47,7 @@ config = Config()
 
 def get_llm():
     """Get LLM instance."""
-    return ChatNVIDIA(
-        model=llm_model, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000
-    )
+    return ChatNVIDIA(model=llm_model, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
 
 
 def get_attribution_from_file(log_path, error_llm, isolation, attribution, verbose):
@@ -128,6 +126,7 @@ def get_attribution_from_directory(directory_path):
     output = {}
 
     from pathlib import Path
+
     # Get all files matching pattern log_<rank>.txt
     log_files = list(Path(directory_path).glob("log_*.txt"))
     log_lines = []
@@ -170,7 +169,6 @@ def get_attribution_from_directory(directory_path):
     solution_cat_proposed, training_started = get_proposed_solution_cat(llm, app_data, directory)
 
     logger.info(solution_cat_proposed)
-
 
     return ErrorAttribution(
         application_errors_full=application_errors_full,
@@ -223,7 +221,6 @@ def get_attribution_from_logs(
         )
 
         logger.info(auto_resume_output)
-
 
         return ErrorAttribution(
             application_errors_full=application_errors_full,
@@ -424,4 +421,3 @@ if __name__ == "__main__":
         VERBOSE,
     )
     logger.info("TIME: ", time.time() - s_t)
-
