@@ -423,13 +423,15 @@ if __name__ == "__main__":
     VERBOSE = True
     ERROR_LLM = True
     ISOLATION = True
-
+    import time
+    s_t = time.time()
     attribution = get_attribution_from_file(
-        "/Users/helisha/Documents/nvidia_projects/thermal_poc/64N@vid2vid_2B_control@seg_720p_t24_spaced_layer4_cr1pt1_hqv4p1_20250823_rectified_flow_image0p5_ctr_refim0p5@p0_1077350_date_25-09-12_time_00-24-26.log",
+        "/Users/helisha/Documents/nvidia_projects/thermal_poc/12B_hybrid_20T_phase1_5066686_date_25-08-15_time_17-35-27.log",
         ERROR_LLM,
         ISOLATION,
         ATTRIBUTION,
         VERBOSE,
     )
+    print("TIME: ",time.time() - s_t)
 
     print()

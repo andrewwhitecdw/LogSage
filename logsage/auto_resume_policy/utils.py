@@ -171,10 +171,10 @@ def create_batches_long(
     for i, text in enumerate(text_list):
         text_long = text
         text = text[:max_batch_length]
-        if len(current_batch) + len("\n") + len(text) <= max_batch_length:
-            current_batch += "\n" + text
-            current_batch_pattern += "\n" + text_pattern_list[i]
-            current_batch_long += "\n" + text_long
+        if len(current_batch) + len("\n\n") + len(text) <= max_batch_length:
+            current_batch += "\n\n" + text
+            current_batch_pattern += "\n\n" + text_pattern_list[i]
+            current_batch_long += "\n\n" + text_long
         else:
             batches.append(current_batch)
             batches_pattern.append(current_batch_pattern)

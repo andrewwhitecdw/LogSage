@@ -6,16 +6,13 @@
 #  distribution of this software and related documentation without an express
 #  license agreement from NVIDIA CORPORATION is strictly prohibited.
 
-template_app_error_extraction = """You are an expert in analyzing application logs,
-
-For each log, look at the sentences of the log as sentence by sentence separately, if you are identifying an error, synchronization issue, timeout. You must return 'yes', without adding more information. If you are not identifying error, return 'no'.
-
-Your answer must be exactly 'yes' or 'no' without any additional text.
-
-This is the log: {question}
-
-Answer:
-"""
+template_app_error_extraction = """
+Examine each sentence individually.
+Respond 'yes' **only** if the sentence reports an actual error, timeout that occurred, or synchronization problem.
+Respond 'no' otherwise.
+Your answer must be exactly 'yes' or 'no'.
+Log: {question}
+Answer:"""
 
 template_app_error_extraction_validation = """You are an expert in analyzing application logs,
 
@@ -31,6 +28,7 @@ If you are 'srun: error: <*>: task <*>: Killed ', you must return 'no'.
 Instructions:
 1. If you are identifying errors, you must return 'yes'.
 1. If you are identifying warning, you must return 'no'.
+2. If you are identifying timeout, you must return 'yes'.
 3. If you are identifying mpi/pmix_v error, you must return 'no'.
 4. If you are identifying 'deprecated' errors, you must return 'no'.
 5. If you are identifying errors with this pattern 'srun: error: * task', you must return 'no'.
@@ -72,6 +70,24 @@ This is the log: {question}
 
 Answer:
 """
+
+template_app_iteration = """
+You are an expert in analyzing machine learning training logs.
+
+For each log line, determine **with certainty** whether it reports any of the following events:
+- A single training iteration/step
+- The start or end of a training epoch
+- A single validation iteration/step
+- A single evaluation/testing iteration/step
+
+Rules:
+- Respond **"yes"** if the line clearly reports one of these events.
+- Respond **"no"** if it does not or if you are unsure.
+- Do **not** provide any explanations or extra text—only "yes" or "no".
+- Be strict and conclusive; only lines that clearly indicate these events should return "yes".
+
+Log line: "{question}"
+Answer:"""
 
 template_app_error_cat = """You will get errors of training workloads application, for each line return the confidence of it as an hardware failure.
 
@@ -204,6 +220,13 @@ You answer have to be 'yes' or 'no'.
 
 template_application_crash_check = """You will get log lines of ai training job, return if the ai training job crashed or not, if it crashed return 'yes', if not return 'no'. You have to be sure about your answer.
 If you don't see content of errors you must return 'no'.
+Don't add additional information, don't add header or footer.
+
+You answer have to be 'yes' or 'no'.
+
+"""
+
+template_application_finish_check = """You will get log lines of ai training job, return if the ai training job finished successfully or not, if it finished successfully return 'yes', if not return 'no'. You have to be sure about your answer.
 Don't add additional information, don't add header or footer.
 
 You answer have to be 'yes' or 'no'.

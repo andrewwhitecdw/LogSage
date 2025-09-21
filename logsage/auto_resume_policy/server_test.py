@@ -57,14 +57,14 @@ def extract_errors_attribution_from_logs(log: AppLogs) -> ErrorAttribution:
     * The inputs can be empty lists.
     * The output can be empty lists but the attribution will have the text: "Errors not found", if the attribution is empty, it means that the service failed to get attribution.
     """
-    error_attribution = get_attribution_from_logs(llm, log.lines, [], [], cache_dict)
+    error_attribution = get_attribution_from_logs(llm, log.lines, [], [])
 
     logger.info(f"Analysis complete: {error_attribution.application_errors_unique}")
 
     return error_attribution
 
 
-log_path = "/Users/helisha/Documents/nvidia_projects/LogSageX/aps286979.log"
+log_path = "/Users/helisha/Documents/nvidia_projects/thermal_poc/12B_hybrid_20T_phase1_5066686_date_25-08-15_time_17-35-27.log"
 
 with open(log_path, encoding="latin-1") as f:
     tm_text = f.readlines()
