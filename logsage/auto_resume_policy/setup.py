@@ -1,13 +1,13 @@
-from setuptools import setup, find_packages
+from setuptools import find_packages, setup
 
-with open("README.md", "r", encoding="utf-8") as fh:
+with open("README.md", encoding="utf-8") as fh:
     long_description = fh.read()
 
-with open("requirements.txt", "r", encoding="utf-8") as fh:
+with open("requirements.txt", encoding="utf-8") as fh:
     requirements = fh.read().splitlines()
 
 setup(
-    name="auto-resume-policy",
+    name="auto_resume_policy",
     version="0.1.0",
     author="NVIDIA Corporation",
     author_email="",
@@ -24,8 +24,8 @@ setup(
     python_requires=">=3.8",
     install_requires=requirements,
     entry_points={
-        'console_scripts': [
-            'auto-resume-policy=main:main',
+        "console_scripts": [
+            "auto_resume_policy=main:main",
         ],
     },
-) 
+)

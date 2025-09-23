@@ -5,7 +5,6 @@ from pydantic import BaseModel
 
 
 class LRUCache:
-
     def __init__(self, capacity):
         self.cache = OrderedDict()
         self.capacity = capacity
@@ -13,9 +12,8 @@ class LRUCache:
     def get(self, key):
         if key not in self.cache:
             return -1
-        else:
-            self.cache.move_to_end(key)
-            return self.cache[key]
+        self.cache.move_to_end(key)
+        return self.cache[key]
 
     def put(self, key, value):
         self.cache[key] = value
@@ -31,12 +29,47 @@ class LRUCache:
             print(f"{key}: {value}")
 
 
+class ApplicationData:
+    """Container for application error analysis data.
+
+    Attributes:
+        application_errors_list_full: Complete list of application errors
+        application_errors_list_unique: Unique application errors
+        tm_text_unique: Unique text messages
+        finished: Job completion status
+        application_errors_list_iteration: Errors by iteration
+        traceback_dict: Dictionary of tracebacks
+        training_started: Training status indicator
+    """
+
+    def __init__(
+        self,
+        application_errors_list_full: list,
+        application_errors_list_unique: list,
+        tm_text_unique: list,
+        finished: str,
+        application_errors_list_iteration: list,
+        traceback_dict: dict,
+        training_started: str,
+    ):
+        self.application_errors_list_full = application_errors_list_full
+        self.application_errors_list_unique = application_errors_list_unique
+        self.tm_text_unique = tm_text_unique
+        self.finished = finished
+        self.application_errors_list_iteration = application_errors_list_iteration
+        self.traceback_dict = traceback_dict
+        self.training_started = training_started
+
+
 class ErrorAttribution(BaseModel):
     application_errors_full: list = []
     application_errors_unique: list = []
     syslogs_errors_full: list = []
     syslogs_errors_unique: list = []
+    auto_resume: str
+    auto_resume_verbose: str
     attribution: str
+    attribution_verbose: str
 
 
 class ErrorAttributionWithJobId(BaseModel):
@@ -44,12 +77,15 @@ class ErrorAttributionWithJobId(BaseModel):
     application_errors_unique: list = []
     syslogs_errors_full: list = []
     syslogs_errors_unique: list = []
+    auto_resume: str
+    auto_resume_verbose: str
     attribution: str
+    attribution_verbose: str
     job_id: str
 
 
 class JobLogsResult(BaseModel):
-    job_id: str
+    job_id: int
     cluster_name: str
     log_lines: list = []
 

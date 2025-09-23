@@ -108,7 +108,7 @@ The system follows a modular architecture with these key components:
 1. Clone the repository:
 ```bash
 git clone https://gitlab-master.nvidia.com/helisha/auto-resume-policy.git
-cd auto-resume-policy
+cd auto_resume_policy
 ```
 
 2. Install the required packages:
@@ -118,7 +118,7 @@ pip install langchain-nvidia-ai-endpoints langchain-core pandas
 
 3. Set your NVIDIA API key:
 ```bash
-export NVIDIA_API_KEY="your-api-key-here"
+export NVIDIA_API_KEY="your-api-key-here" # pragma: allowlist secret
 ```
 
 ## Usage

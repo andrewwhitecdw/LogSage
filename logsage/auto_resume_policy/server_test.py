@@ -9,11 +9,10 @@
 import logging
 import os
 
+from attribution_classes import AppLogs, ErrorAttribution, LRUCache
+from consts import llm_model
 from fastapi import FastAPI
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
-
-from attribution_classes import LRUCache, AppLogs, ErrorAttribution, JobLogsResult
-from consts import llm_model
 from log_sage import get_attribution_from_logs
 
 # app configuration
@@ -48,33 +47,28 @@ logger = logging.getLogger("uvicorn.error")
 
 cache_dict = LRUCache(1_000_000)
 
-llm = ChatNVIDIA(
-        model = llm_model,
-        top_p = 1,
-        top_k = 1,
-        temperature = 0,
-        seed = 0
-    )
+llm = ChatNVIDIA(model=llm_model, top_p=1, top_k=1, temperature=0, seed=0)
+
 
 @app.post("/errors/extract-attribution")
 def extract_errors_attribution_from_logs(log: AppLogs) -> ErrorAttribution:
-    """
-    Input: List of application logs, List of system logs (including the reported host), List of participated host in the job.
+    """Input: List of application logs, List of system logs (including the reported host), List of participated host in the job.
     Output: List of application logs that identified as errors, List of system logs that identified as errors, Attribution: errors explanation, training stage categorization, application-system correlation, isolated nodes and GPU ranks.
     * The inputs can be empty lists.
     * The output can be empty lists but the attribution will have the text: "Errors not found", if the attribution is empty, it means that the service failed to get attribution.
     """
-
-    error_attribution= get_attribution_from_logs(llm, log.lines, [], [],cache_dict)
+    error_attribution = get_attribution_from_logs(llm, log.lines, [], [])
 
     logger.info(f"Analysis complete: {error_attribution.application_errors_unique}")
 
     return error_attribution
 
 
-log_path = "/Users/helisha/Documents/nvidia_projects/LogSageX/aps286979.log"
+log_path = (
+    "/Users/helisha/Documents/nvidia_projects/thermal_poc/12B_hybrid_20T_phase1_5066686_date_25-08-15_time_17-35-27.log"
+)
 
-with open(log_path, encoding='latin-1') as f:
+with open(log_path, encoding="latin-1") as f:
     tm_text = f.readlines()
 
 app_logs = AppLogs()

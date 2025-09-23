@@ -1,16 +1,15 @@
 import unittest
-import re
 
-from attribution_analyzer.utils import convert_numbers_to_token, convert_only_numbers_to_token
+from logsage.auto_resume_policy.utils import convert_numbers_to_token, convert_only_numbers_to_token
+
 
 class TestNumberConversion(unittest.TestCase):
-    
     def test_convert_numbers_to_token_with_numbers(self):
         text = "I have 2 apples and 10 oranges."
         result = convert_numbers_to_token(text)
         expected = "I have <NUMBER> apples and <NUMBER> oranges."
         self.assertEqual(result, expected)
-        
+
     def test_convert_numbers_to_token_without_numbers(self):
         text = "I have apples and oranges."
         result = convert_numbers_to_token(text)
@@ -34,7 +33,7 @@ class TestNumberConversion(unittest.TestCase):
         result = convert_only_numbers_to_token(text)
         expected = "I have apples and oranges."
         self.assertEqual(result, expected)
-    
+
     def test_convert_only_numbers_to_token_with_mixed_text(self):
         text = "My phone number is 12345abc678."
         result = convert_only_numbers_to_token(text)
@@ -59,5 +58,6 @@ class TestNumberConversion(unittest.TestCase):
         expected = "I have *NUM* cats and *NUM* dogs."
         self.assertEqual(result, expected)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     unittest.main()

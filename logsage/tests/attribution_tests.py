@@ -1,21 +1,21 @@
 import unittest
 
-from attribution_analyzer.attribution_classes import AppLogs, FakeListLLM, LRUCache
-from attribution_analyzer.consts import BATCH_WIDTH, POLICIES
-from attribution_analyzer.error_attribution import (
+from logsage.auto_resume_policy.attribution_classes import AppLogs, FakeListLLM, LRUCache
+from logsage.auto_resume_policy.consts import BATCH_WIDTH, POLICIES
+from logsage.auto_resume_policy.error_attribution import (
     categorize_errors,
     get_cordon_nodes,
     get_first_strings,
     get_proposed_solution_policies,
 )
-from attribution_analyzer.error_extraction import *
-from attribution_analyzer.log_sage import (
+from logsage.auto_resume_policy.error_extraction import *
+from logsage.auto_resume_policy.log_sage import (
     append_logs,
     generate_attribution_id,
     get_attribution_from_attribution_id,
     get_attribution_from_logs,
 )
-from attribution_analyzer.utils import (
+from logsage.auto_resume_policy.utils import (
     add_spaces_around_punctuation,
     convert_hex_to_special_token,
     convert_long_words_to_special_token,
@@ -27,12 +27,10 @@ from attribution_analyzer.utils import (
 
 
 class TestLLMOutput(unittest.TestCase):
-
     # -------------- STOP tests -------------- #
 
     def test_auto_resume_disk_full(self):
         """Test if the resume-policy for disk-full"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -41,6 +39,7 @@ class TestLLMOutput(unittest.TestCase):
                             'RESTART THE JOB IMMEDIATELY': 0
                             'NOT RESTART THE JOB IMMEDIATELY': 100
                             """,
+                "",
                 "",
             ],
         )
@@ -55,15 +54,27 @@ class TestLLMOutput(unittest.TestCase):
         application_patterns_list = get_templating(application_errors_list)
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
+
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
+
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, {}
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], True)
 
     def test_auto_resume_cuda_multiprocessing(self):
         """Test if the resume-policy for cuda-multiprocessing"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -72,6 +83,7 @@ class TestLLMOutput(unittest.TestCase):
                             'RESTART THE JOB IMMEDIATELY': 0
                             'NOT RESTART THE JOB IMMEDIATELY': 100
                             """,
+                "",
                 "",
             ],
         )
@@ -84,15 +96,27 @@ class TestLLMOutput(unittest.TestCase):
         application_patterns_list = get_templating(application_errors_list)
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
+
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
+
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, {}
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], True)
 
     def test_auto_resume_checkpoint_exception(self):
         """Test if the resume-policy for checkpointing exception"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -101,6 +125,7 @@ class TestLLMOutput(unittest.TestCase):
                     'RESTART THE JOB IMMEDIATELY': 0
                     'NOT RESTART THE JOB IMMEDIATELY': 100
                     """,
+                "",
                 "",
             ],
         )
@@ -122,15 +147,27 @@ class TestLLMOutput(unittest.TestCase):
         application_patterns_list = get_templating(application_errors_list)
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
+
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
+
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, {}
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], True)
 
     def test_auto_resume_permission_error(self):
         """Test if the resume-policy for permission error"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -139,6 +176,7 @@ class TestLLMOutput(unittest.TestCase):
             'RESTART THE JOB IMMEDIATELY': 0
             'NOT RESTART THE JOB IMMEDIATELY': 100
             """,
+                "",
                 "",
             ],
         )
@@ -156,8 +194,21 @@ class TestLLMOutput(unittest.TestCase):
         application_patterns_list = get_templating(application_errors_list)
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
+
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
+
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, {}
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], True)
@@ -166,7 +217,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_pushrecv(self):
         """Test if the resume-policy for pushrecv"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -174,7 +224,9 @@ class TestLLMOutput(unittest.TestCase):
                 """
             'RESTART THE JOB IMMEDIATELY': 100
             'NOT RESTART THE JOB IMMEDIATELY': 0
-            """
+            """,
+                "",
+                "",
             ],
         )
 
@@ -193,8 +245,21 @@ class TestLLMOutput(unittest.TestCase):
         application_patterns_list = get_templating(application_errors_list)
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
+
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
+
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, {}
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], False)
@@ -202,7 +267,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_auto_resume_data_loader_segmentation_fault(self):
         """Test if the resume-policy for segmentation fault"""
-
         # Random responses sent by the LLM
         fake_llm = FakeListLLM(
             batch_responses=[],
@@ -210,7 +274,9 @@ class TestLLMOutput(unittest.TestCase):
                 """
             'RESTART THE JOB IMMEDIATELY': 100
             'NOT RESTART THE JOB IMMEDIATELY': 0
-            """
+            """,
+                "",
+                "",
             ],
         )
 
@@ -231,23 +297,39 @@ class TestLLMOutput(unittest.TestCase):
         application_patterns_list = get_templating(application_errors_list)
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
+
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
+
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, {}
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], False)
         self.assertEqual("RESTART" in result[0], True)
 
+        # -------------- SHUFFLE tests -------------- #
+
     def test_auto_resume_connection_timeout(self):
         """Test if the resume-policy for connection timeout"""
-
         fake_llm = FakeListLLM(
             batch_responses=[],
             invoke_response=[
                 """
             'RESTART THE JOB IMMEDIATELY': 100
             'NOT RESTART THE JOB IMMEDIATELY': 0
-            """
+            """,
+                "",
+                "",
             ],
         )
 
@@ -265,59 +347,28 @@ class TestLLMOutput(unittest.TestCase):
         application_patterns_list = get_templating(application_errors_list)
         for i in range(len(application_errors_list)):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
+
+        app_data = ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
+        )
+
         result = get_proposed_solution_policies(
-            fake_llm, POLICIES, training_started, "SOFTWARE", application_errors_list_iteration, {}
+            fake_llm,
+            POLICIES,
+            app_data,
         )
 
         self.assertEqual("DONT RESTART" in result[0], False)
         self.assertEqual("RESTART" in result[0], True)
 
-        # -------------- SHUFFLE tests -------------- #
-
-    def test_auto_resume_nan(self):
-        """Test the shuffling for nan"""
-
-        fake_llm = FakeListLLM(
-            batch_responses=[["80", "0", "20"], [], ["Confidence: 0, Nodes:"]],
-            invoke_response=[
-                """'compute: 80,
-                                     networking: 20'""",
-                """Nodes: node20, Confidence: 100, Justification: The error message indicates a hardware issue, specifically a NaN (Not a Number) value in the local gradient norm, which is a common symptom of hardware problems. The fact that it occurred during the job training process and is specific to a single node (node20) suggests a high likelihood of a hardware failure on that node.""",
-                """'Node: node20, Confidence: 100, Justification: Found NaN in local grad norm in backward pass, indicating a hardware issue.'""",
-            ],
-        )
-
-        training_started = "JOB STARTED"
-        application_errors_list_iteration = []
-        application_errors_list = [
-            "165: AssertionError: Rank 165: found NaN in local grad norm in backward pass before data-parallel communication collective. Device: 5, node: pool1-0386",
-            "137: [rank137]:[E ProcessGroupNCCL.cpp:754] [Rank 137] Watchdog caught collective operation timeout: WorkNCCL(SeqNum=49, OpType=ALLREDUCE, NumelIn=826378240, NumelOut=826378240, Timeout(ms)=600000) ran for 600034 milliseconds before timing out.",
-            "167: [rank167]:[E ProcessGroupNCCL.cpp:1282] [Rank 167] NCCL watchdog thread terminated with exception: [Rank 167] Watchdog caught collective operation timeout: WorkNCCL(SeqNum=49, OpType=ALLREDUCE, NumelIn=826378240, NumelOut=826378240, Timeout(ms)=600000) ran for 600034 milliseconds before timing out.",
-            "167: Exception raised from checkTimeout at /opt/pytorch/pytorch/torch/csrc/distributed/c10d/ProcessGroupNCCL.cpp:756 (most recent call first):",
-            "177: terminate called after throwing an instance of 'c10::DistBackendError'",
-            "177:   what():  [Rank 177] NCCL watchdog thread terminated with exception: [Rank 177] Watchdog caught collective operation timeout: WorkNCCL(SeqNum=49, OpType=ALLREDUCE, NumelIn=826378240, NumelOut=826378240, Timeout(ms)=600000) ran for 600034 milliseconds before timing out.",
-        ]
-        application_patterns_list = get_templating(application_errors_list)
-        for i in range(len(application_errors_list)):
-            application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
-        uniques, patterns = get_first_strings(application_errors_list_iteration)
-        # Find cordon nodes
-        result = get_cordon_nodes(
-            fake_llm,
-            application_errors_list_iteration,
-            uniques,
-            patterns,
-            training_started,
-            application_errors_list_iteration,
-            {},
-        )
-
-        self.assertEqual("Shuffling" in result, True)
-        self.assertEqual("ranks160-167" in result or "pool1-0386" in result, True)
-
     def test_auto_resume_ibv_modify_qp(self):
         """Test the shuffling for ibv_modify_qp"""
-
         fake_llm = FakeListLLM(
             batch_responses=[
                 ["80", "80", "80", "0", "80", "20", "20", "80", "80", "20", "80", "80", "80", "30", "0", "0"],
@@ -357,22 +408,31 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
         uniques, patterns = get_first_strings(application_errors_list_iteration)
         # Find cordon nodes
-        result = get_cordon_nodes(
-            fake_llm,
-            application_errors_list_iteration,
-            uniques,
-            patterns,
-            training_started,
-            application_errors_list_iteration,
-            {},
+        app_data = ApplicationData(
+            application_errors_list_full=application_errors_list_iteration,
+            application_errors_list_unique=uniques,
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
         )
 
-        self.assertEqual("Shuffling" in result, True)
+        result = get_cordon_nodes(
+            fake_llm,
+            app_data,
+            uniques,
+            patterns,
+            True,
+            True,
+            False,
+        )
+
+        self.assertEqual("TEMPORAL ISOLATION + RESTART" in result, True)
         self.assertEqual("ranks416-423" in result, True)
 
     def test_auto_resume_cuda_error(self):
         """Test the shuffling for cuda error"""
-
         fake_llm = FakeListLLM(
             batch_responses=[["80", "10"], ["no"], ["Confidence: 0, Nodes:"]],
             invoke_response=[
@@ -400,22 +460,31 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration.append((application_errors_list[i], application_patterns_list[i], i))
         uniques, patterns = get_first_strings(application_errors_list_iteration)
         # Find cordon nodes
-        result = get_cordon_nodes(
-            fake_llm,
-            application_errors_list_iteration,
-            uniques,
-            patterns,
-            training_started,
-            application_errors_list_iteration,
-            {},
+        app_data = ApplicationData(
+            application_errors_list_full=application_errors_list_iteration,
+            application_errors_list_unique=uniques,
+            tm_text_unique="",
+            finished=False,
+            application_errors_list_iteration=application_errors_list_iteration,
+            traceback_dict={},
+            training_started=training_started,
         )
 
-        self.assertEqual("Shuffling" in result, True)
+        result = get_cordon_nodes(
+            fake_llm,
+            app_data,
+            uniques,
+            patterns,
+            True,
+            True,
+            False,
+        )
+
+        self.assertEqual("TEMPORAL ISOLATION + RESTART" in result, True)
         self.assertEqual("ranks136-143" in result, True)
 
     def test_error_not_found(self):
         """Test when the log doesn't contain errors - application_errors_list_unique have to be empty"""
-
         fake_llm = FakeListLLM(batch_responses=[["no"], []], invoke_response=[])
 
         cache_dict = LRUCache(1_000_000)
@@ -424,23 +493,13 @@ class TestLLMOutput(unittest.TestCase):
             "272: I1107 21:52:24.944722 1924344 ProcessGroupNCCL.cpp:1023] [Rank 34] ProcessGroupNCCL initialization options: NCCL version: 2.23.4, NCCL_ASYNC_ERROR_HANDLING: 3, NCCL_DESYNC_DEBUG: 0, NCCL_ENABLE_TIMING: 0, NCCL_BLOCKING_WAIT: 0, TIMEOUT(ms): 21600000, USE_HIGH_PRIORITY_STREAM: 0, TORCH_DISTRIBUTED_DEBUG: OFF, NCCL_USE_TENSOR_REGISTER_ALLOCATOR_HOOK: 0, NCCL_DEBUG: WARN, ID=93825109116544",
             "438: I1107 21:52:46.781896 2575044 ProcessGroupNCCL.cpp:1008] [Rank 0] NCCL_INSPECTOR_ENABLE: 0, NCCL_INSPECTOR_DUMP_INTERVAL_MICROSECONDS: 0, NCCL_INSPECTOR_DUMP_DIR:",
         ]
-        (
-            application_errors_list_full,
-            application_errors_list_unique,
-            batch_list,
-            tm_text_unique,
-            finished,
-            application_errors_list_iteration,
-            traceback_dict,
-            training_started,
-        ) = return_application_errors(fake_llm, log_lines, cache_dict)
+        app_data = return_application_errors(fake_llm, log_lines, cache_dict)
 
-        self.assertEqual(len(application_errors_list_unique) == 0, True)
+        self.assertEqual(len(app_data.application_errors_list_unique) == 0, True)
 
     def test_errors_found(self):
         """Test when the log contains errors - identifies all the errors"""
-
-        fake_llm = FakeListLLM(batch_responses=[["yes"], ["yes", "yes", "yes"]], invoke_response=["yes"])
+        fake_llm = FakeListLLM(batch_responses=[["yes"], ["yes", "yes"]], invoke_response=["yes"])
 
         cache_dict = LRUCache(1_000_000)
         log_lines = [
@@ -457,22 +516,12 @@ class TestLLMOutput(unittest.TestCase):
             "372: [rank372]: RuntimeError: Missingta = map_fun()",
             "368: [rank368]: RuntimeError: Missing key in checkpoint state_dict: embeddin[rank373]: Traceback (most recent call last):",
         ]
-        (
-            application_errors_list_full,
-            application_errors_list_unique,
-            batch_list,
-            tm_text_unique,
-            finished,
-            application_errors_list_iteration,
-            traceback_dict,
-            training_started,
-        ) = return_application_errors(fake_llm, log_lines, cache_dict)
+        app_data = return_application_errors(fake_llm, log_lines, cache_dict, True)
 
-        self.assertEqual(len(application_errors_list_unique) == 12, True)
+        self.assertEqual(len(app_data.application_errors_list_unique) == 12, True)
 
     def test_batches_split(self):
         """Test the batching function"""
-
         log_lines = [
             "51: pool1-0299:714596:722744 [3] transport/net_ib.cc:2174 NCCL WARN NET/IB: Got completion from peer 10.49.195.145<49876> with status=12 opcode=129 len=24000 vendor err 129 (Recv) localGid ::ffff:192.168.50.115 remoteGids::ffff:192.168.51.145 hca mlx5_7",
             "51: [rank51]:[E ProcessGroupNCCL.cpp:1385] [PG 2 Rank 6] NCCL watchdog thread terminated with exception: NCCL error: remote process exited or there was a network error, NCCL version 2.23.3",
@@ -499,8 +548,7 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_hardware(self):
         """Test the ambiguous hardware lines"""
-
-        fake_llm = FakeListLLM(batch_responses=[["80", "80", "80", "80"]], invoke_response=["""80"""])
+        fake_llm = FakeListLLM(batch_responses=[["80", "80", "80", "80", "80"]], invoke_response=["""80"""])
 
         log_lines = [
             "153: [rank153]: AssertionError: Rank 153: found NaN in local grad norm in backward pass before data-parallel communication collective. Device: 1, node: cw-dfw-h100-004-198-003",
@@ -517,7 +565,6 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_not_hardware(self):
         """Test not hardware lines"""
-
         fake_llm = FakeListLLM(batch_responses=[["0", "0", "0", "0", "0", "0", "0", "0", "0"]], invoke_response=[])
 
         log_lines = [
@@ -591,15 +638,14 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_e2e_stop(self):
         """Test e2e a stop case - jobid: 332148"""
-
         fake_llm = FakeListLLM(
-            batch_responses=[["yes"], ["yes", "yes", "yes", "yes"]],
+            batch_responses=[["yes"], ["yes", "yes", "yes"]],
             invoke_response=[
                 """yes""",
                 """Based on the provided application errors, I would categorize them as follows:
-                             'HARDWARE': 40,
+                             'HARDWARE': 30,
                              'NUMERICAL INSTABILITY': 0,
-                             'MISCONFIGURATION': 30,
+                             'MISCONFIGURATION': 40,
                              'COMMUNICATION CONFIGURATION': 15,
                              'COMPUTE COMMUNICATION': 10,
                              'LACK OF RESOURCE': 0,
@@ -625,6 +671,8 @@ class TestLLMOutput(unittest.TestCase):
                             * Check the network configuration, firewall settings, and other communication-related parameters to ensure that they are correct and properly configured.
 
                             It is not recommended to restart the job immediately, as the underlying issues need to be addressed first.""",
+                "",
+                "",
             ],
         )
 
@@ -645,12 +693,11 @@ class TestLLMOutput(unittest.TestCase):
 
         result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
 
-        self.assertEqual("DONT RESTART" in result.attribution, True)
+        self.assertEqual("DONT RESTART" in result.auto_resume, True)
         self.assertEqual(len(result.application_errors_unique) == 9, True)
 
     def test_e2e_restart(self):
         """Test e2e a restart case - jobid: 258966"""
-
         fake_llm = FakeListLLM(
             batch_responses=[["20", "20"]],
             invoke_response=[
@@ -672,6 +719,8 @@ class TestLLMOutput(unittest.TestCase):
                              'NOT RESTART THE JOB IMMEDIATELY': 0
 
                              Justification: The errors indicate NCCL watchdog errors, specifically heartbeat monitor timeouts, which are minor issues and intermittent. According to instruction 1, if the issues are just related to NCCL watchdog errors, suggest to 'RESTART THE JOB IMMEDIATELY'. Additionally, instruction 8 states that NCCL watchdog has lower importance than other errors when suggesting, but in this case, there are no other errors indicating a more critical issue. The job training didn't start, and these errors may be the reason for preventing the job training, so restarting the job immediately is the best course of action.""",
+                "",
+                "",
             ],
         )
 
@@ -690,13 +739,12 @@ class TestLLMOutput(unittest.TestCase):
 
         result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
 
-        self.assertEqual("DONT RESTART" in result.attribution, False)
-        self.assertEqual("RESTART" in result.attribution, True)
+        self.assertEqual("DONT RESTART" in result.auto_resume, False)
+        self.assertEqual("RESTART" in result.auto_resume, True)
         self.assertEqual(len(result.application_errors_unique) == 2, True)
 
     def test_e2e_shuffling_completion_error(self):
         """Test e2e a restart case - jobid: 1520670"""
-
         fake_llm = FakeListLLM(
             batch_responses=[
                 ["no", "no", "no"],
@@ -722,6 +770,8 @@ Justification: The errors indicate a clear hardware issue, specifically with the
                 """'compute: 20,
 networking: 80'""",
                 """Nodes: None, Confidence: 0, Justification: The errors are related to NCCL warnings, which are software-related issues, and do not indicate hardware failures. The errors are also not related to NaN, inf, or -inf values, node failure, or other hardware issues. Additionally, the errors occurred before the job training running, which suggests that they may not be directly related to the job.""",
+                "",
+                "",
             ],
         )
 
@@ -742,14 +792,11 @@ networking: 80'""",
 
         result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
 
-        self.assertEqual("Shuffling" in result.attribution, True)
-        self.assertEqual("ranks2576-2583" in result.attribution, True)
-        self.assertEqual("100.126.14.113" in result.attribution, True)
+        self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
         self.assertEqual(len(result.application_errors_unique) == 5, True)
 
     def test_e2e_not_errors(self):
         """Test e2e a log without errors - return 'Errors not found' as attribution"""
-
         fake_llm = FakeListLLM(batch_responses=[["no"], []], invoke_response=[])
 
         tm_text = [
@@ -764,7 +811,7 @@ networking: 80'""",
 
         result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
 
-        self.assertEqual("Errors not found" in result.attribution, True)
+        self.assertEqual("Errors not found" in result.auto_resume, True)
         self.assertEqual(result.application_errors_full, [])
 
     def test_cache_full(self):
@@ -811,14 +858,14 @@ networking: 80'""",
             append_logs(uuid.attribution_id, app_logs)
 
         fake_llm = FakeListLLM(
-            batch_responses=[["yes"], ["yes", "yes", "yes", "yes"]],
+            batch_responses=[["yes"], ["yes", "yes", "yes"]],
             invoke_response=[
                 """yes""",
                 """Based on the provided application errors, I would categorize them as follows:
-                             'HARDWARE': 40,
+                             'HARDWARE': 30,
                              'NUMERICAL INSTABILITY': 0,
                              'MISCONFIGURATION': 30,
-                             'COMMUNICATION CONFIGURATION': 15,
+                             'COMMUNICATION CONFIGURATION': 25,
                              'COMPUTE COMMUNICATION': 10,
                              'LACK OF RESOURCE': 0,
                              'DATA LOADING': 5.
@@ -843,12 +890,14 @@ networking: 80'""",
                             * Check the network configuration, firewall settings, and other communication-related parameters to ensure that they are correct and properly configured.
 
                             It is not recommended to restart the job immediately, as the underlying issues need to be addressed first.""",
+                "",
+                "",
             ],
         )
 
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
-        self.assertEqual("DONT RESTART" in result.attribution, True)
+        self.assertEqual("DONT RESTART" in result.auto_resume, True)
         self.assertEqual(len(result.application_errors_unique) == 9, True)
         self.assertEqual("1", result.job_id)
 
@@ -880,29 +929,28 @@ networking: 80'""",
             invoke_response=[
                 """yes""",
                 """Based on the provided errors, I would categorize them as follows:
-                             'HARDWARE': 60,
+                             'HARDWARE': 30,
                              'NUMERICAL INSTABILITY': 0,
                              'MISCONFIGURATION': 10,
                              'COMMUNICATION CONFIGURATION': 10,
-                             'COMPUTE COMMUNICATION': 10,
+                             'COMPUTE COMMUNICATION': 40,
                              'LACK OF RESOURCE': 0,
                              'DATA LOADING': 0.
 
                              'Justification: The errors indicate a heartbeat monitor timeout, which suggests a hardware issue, specifically a problem with the communication between nodes. The fact that multiple ranks are experiencing the same issue at the same time suggests a hardware failure, possibly related to the network or interconnect. The errors occurred before the job training started, which further supports the idea that it's a hardware issue rather than a software or configuration problem. The lack of any other error messages or indications of numerical instability, misconfiguration, or data loading issues also supports this conclusion.'""",
-                """Please go ahead and provide the log errors. I'll analyze them and provide the confidence levels for compute and networking errors.
-
-                             (Note: I'll respond in the format you specified once I receive the log errors)""",
                 """'RESTART THE JOB IMMEDIATELY': 100
                              'NOT RESTART THE JOB IMMEDIATELY': 0
 
                              Justification: The errors indicate NCCL watchdog errors, specifically heartbeat monitor timeouts, which are minor issues and intermittent. According to instruction 1, if the issues are just related to NCCL watchdog errors, suggest to 'RESTART THE JOB IMMEDIATELY'. Additionally, instruction 8 states that NCCL watchdog has lower importance than other errors when suggesting, but in this case, there are no other errors indicating a more critical issue. The job training didn't start, and these errors may be the reason for preventing the job training, so restarting the job immediately is the best course of action.""",
+                "",
+                "",
             ],
         )
 
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
-        self.assertEqual("DONT RESTART" in result.attribution, False)
-        self.assertEqual("RESTART" in result.attribution, True)
+        self.assertEqual("DONT RESTART" in result.auto_resume, False)
+        self.assertEqual("RESTART" in result.auto_resume, True)
         self.assertEqual(len(result.application_errors_unique) == 2, True)
         self.assertEqual("1", result.job_id)
 
@@ -956,14 +1004,14 @@ Justification: The errors indicate a clear hardware issue, specifically with the
                 """'compute: 20,
 networking: 80'""",
                 """Nodes: None, Confidence: 0, Justification: The errors are related to NCCL warnings, which are software-related issues, and do not indicate hardware failures. The errors are also not related to NaN, inf, or -inf values, node failure, or other hardware issues. Additionally, the errors occurred before the job training running, which suggests that they may not be directly related to the job.""",
+                "",
+                "",
             ],
         )
 
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
-        self.assertEqual("Shuffling" in result.attribution, True)
-        self.assertEqual("ranks2576-2583" in result.attribution, True)
-        self.assertEqual("100.126.14.113" in result.attribution, True)
+        self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
         self.assertEqual(len(result.application_errors_unique) == 5, True)
         self.assertEqual("1", result.job_id)
 
@@ -991,7 +1039,7 @@ networking: 80'""",
 
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
         self.assertEqual("1", result.job_id)
-        self.assertEqual("Errors not found" in result.attribution, True)
+        self.assertEqual("Errors not found" in result.auto_resume, True)
         self.assertEqual(result.application_errors_full, [])
 
     def test_caching_e2e(self):
@@ -1043,15 +1091,18 @@ networking: 80'""",
 Justification: The errors indicate a clear hardware issue, specifically with the InfiniBand (IB) network. The repeated "Got completion from peer" warnings with status codes 12 and 5, and vendor error codes 129 and 249, suggest a problem with the IB connection. Additionally, the watchdog timeout errors and collective operation timeouts point to a hardware-related issue. The fact that these errors occurred before the job training started running suggests that the issue is not related to the job itself, but rather with the underlying hardware or network. The high confidence in the HARDWARE category is due to the specific error messages and the fact that "Got completion from peer" is a strong indication of a hardware issue. The low confidence in the other categories is due to the lack of evidence pointing to those specific issues.""",
                 """'compute: 20,
 networking: 80'""",
-                """Nodes: None, Confidence: 0, Justification: The errors are related to NCCL warnings, which are software-related issues, and do not indicate hardware failures. The errors are also not related to NaN, inf, or -inf values, node failure, or other hardware issues. Additionally, the errors occurred before the job training running, which suggests that they may not be directly related to the job.""",
+                """'RESTART THE JOB IMMEDIATELY': 100
+                             'NOT RESTART THE JOB IMMEDIATELY': 0
+
+                             Justification: IB issue""",
+                "",
+                "",
             ],
         )
 
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
-        self.assertEqual("Shuffling" in result.attribution, True)
-        self.assertEqual("ranks2576-2583" in result.attribution, True)
-        self.assertEqual("100.126.14.113" in result.attribution, True)
+        self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
         self.assertEqual(len(result.application_errors_unique) == 5, True)
         self.assertEqual("1", result.job_id)
 
@@ -1104,14 +1155,14 @@ Justification: The errors indicate a clear hardware issue, specifically with the
                 """'compute: 20,
 networking: 80'""",
                 """Nodes: None, Confidence: 0, Justification: The errors are related to NCCL warnings, which are software-related issues, and do not indicate hardware failures. The errors are also not related to NaN, inf, or -inf values, node failure, or other hardware issues. Additionally, the errors occurred before the job training running, which suggests that they may not be directly related to the job.""",
+                "",
+                "",
             ],
         )
 
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
-        self.assertEqual("Shuffling" in result.attribution, True)
-        self.assertEqual("ranks2576-2583" in result.attribution, True)
-        self.assertEqual("100.126.14.113" in result.attribution, True)
+        self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
         self.assertEqual(len(result.application_errors_unique) == 5, True)
         self.assertEqual("2", result.job_id)
 

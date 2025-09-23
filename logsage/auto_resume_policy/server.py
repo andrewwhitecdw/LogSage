@@ -12,14 +12,12 @@ import os
 from datetime import datetime, timedelta
 from functools import lru_cache
 from http.client import HTTPException
-from typing import List, Literal, Optional
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
-from pydantic import BaseModel, Field
 
-from attribution_analyzer.attribution_classes import (
-    ADILog,
+from logsage.auto_resume_policy.attribution_classes import (
     AppLogs,
     AppLogsLen,
     AttributionID,
@@ -28,17 +26,15 @@ from attribution_analyzer.attribution_classes import (
     ErrorAttributionWithJobId,
     JobLogsResult,
     LogsRequest,
-    LRUCache,
     NewAttributionRequest,
 )
-from attribution_analyzer.consts import llm_model
-from attribution_analyzer.log_sage import (
+from logsage.auto_resume_policy.consts import llm_model
+from logsage.auto_resume_policy.log_sage import (
     append_logs,
     generate_attribution_id,
     get_attribution_from_attribution_id,
-    get_attribution_from_logs,
 )
-from attribution_analyzer.loki_client import LokiLogFetcher
+from logsage.auto_resume_policy.loki_client import LokiLogFetcher
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -79,7 +75,7 @@ app = FastAPI(
 loki_client = LokiLogFetcher(loki_url=config.LOKI_URL, auth_token=config.LOKI_AUTH_TOKEN)
 
 
-@lru_cache()
+@lru_cache
 def get_llm():
     """Get cached LLM instance."""
     return ChatNVIDIA(model=llm_model, api_key=config.NVIDIA_API_KEY, top_p=1, top_k=1, temperature=0, seed=0)
@@ -113,7 +109,7 @@ def logs_for_job(cluster_name: Literal["cw-dfw", "cw-pdx", "aws-iad"], job_id: s
             log_lines=job_query.log_lines,
         )
     except Exception as e:
-        logger.error(f"Error fetching logs for job {job_id}: {str(e)}")
+        logger.error(f"Error fetching logs for job {job_id}: {e!s}")
         raise HTTPException(status_code=500, detail="Failed to fetch job logs")
 
 
@@ -121,8 +117,7 @@ def logs_for_job(cluster_name: Literal["cw-dfw", "cw-pdx", "aws-iad"], job_id: s
 def get_errors_attribution_from_attribution_id(
     attribution_request: AttributionRequest, llm: ChatNVIDIA = Depends(get_llm)
 ) -> ErrorAttributionWithJobId:
-    """
-    Get error attribution from attribution ID.
+    """Get error attribution from attribution ID.
 
     Args:
         attribution_request: Request containing attribution ID
@@ -140,14 +135,13 @@ def get_errors_attribution_from_attribution_id(
 
         return error_attribution
     except Exception as e:
-        logger.error(f"Error in attribution analysis: {str(e)}")
+        logger.error(f"Error in attribution analysis: {e!s}")
         raise HTTPException(status_code=500, detail="Failed to analyze attribution")
 
 
 @app.post("/errors/attribution_id", response_model=AttributionID)
 def get_attribution_id(attribution_request: NewAttributionRequest) -> AttributionID:
-    """
-    Generate attribution ID for a job.
+    """Generate attribution ID for a job.
 
     Args:
         attribution_request: Request containing job ID
@@ -160,14 +154,13 @@ def get_attribution_id(attribution_request: NewAttributionRequest) -> Attributio
         attribution_id = generate_attribution_id(attribution_request.job_id)
         return attribution_id
     except Exception as e:
-        logger.error(f"Error generating attribution ID: {str(e)}")
+        logger.error(f"Error generating attribution ID: {e!s}")
         raise HTTPException(status_code=400, detail="Failed to generate attribution ID")
 
 
 @app.post("/errors/logs", response_model=AppLogsLen)
 def post_logs(logs_request: LogsRequest) -> AppLogsLen:
-    """
-    Post logs for analysis.
+    """Post logs for analysis.
 
     Args:
         logs_request: Request containing logs and attribution ID
@@ -182,11 +175,10 @@ def post_logs(logs_request: LogsRequest) -> AppLogsLen:
     try:
         log_stream_json = json.loads(logs_request.log_stream)
     except json.JSONDecodeError as e:
-        logger.error(f"Invalid JSON in log stream: {str(e)}")
+        logger.error(f"Invalid JSON in log stream: {e!s}")
         raise HTTPException(status_code=400, detail="Invalid log stream format")
 
     try:
-
         log_messages = []
         for entry in log_stream_json:
             for value in entry.get("values", []):
@@ -200,5 +192,5 @@ def post_logs(logs_request: LogsRequest) -> AppLogsLen:
 
         return app_logs_len
     except Exception as e:
-        logger.error(f"Error processing logs: {str(e)}")
+        logger.error(f"Error processing logs: {e!s}")
         raise HTTPException(status_code=500, detail="Failed to process logs")

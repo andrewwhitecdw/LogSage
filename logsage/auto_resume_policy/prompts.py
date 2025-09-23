@@ -6,16 +6,13 @@
 #  distribution of this software and related documentation without an express
 #  license agreement from NVIDIA CORPORATION is strictly prohibited.
 
-template_app_error_extraction = """You are an expert in analyzing application logs,
-
-For each log, look at the sentences of the log as sentence by sentence separately, if you are identifying an error, synchronization issue, timeout. You must return 'yes', without adding more information. If you are not identifying error, return 'no'.
-
-Your answer must be exactly 'yes' or 'no' without any additional text.
-
-This is the log: {question}
-
-Answer:
-"""
+template_app_error_extraction = """
+Examine each sentence individually.
+Respond 'yes' **only** if the sentence reports an actual error, timeout that occurred, or synchronization problem.
+Respond 'no' otherwise.
+Your answer must be exactly 'yes' or 'no'.
+Log: {question}
+Answer:"""
 
 template_app_error_extraction_validation = """You are an expert in analyzing application logs,
 
@@ -31,6 +28,7 @@ If you are 'srun: error: <*>: task <*>: Killed ', you must return 'no'.
 Instructions:
 1. If you are identifying errors, you must return 'yes'.
 1. If you are identifying warning, you must return 'no'.
+2. If you are identifying timeout, you must return 'yes'.
 3. If you are identifying mpi/pmix_v error, you must return 'no'.
 4. If you are identifying 'deprecated' errors, you must return 'no'.
 5. If you are identifying errors with this pattern 'srun: error: * task', you must return 'no'.
@@ -73,6 +71,24 @@ This is the log: {question}
 Answer:
 """
 
+template_app_iteration = """
+You are an expert in analyzing machine learning training logs.
+
+For each log line, determine **with certainty** whether it reports any of the following events:
+- A single training iteration/step
+- The start or end of a training epoch
+- A single validation iteration/step
+- A single evaluation/testing iteration/step
+
+Rules:
+- Respond **"yes"** if the line clearly reports one of these events.
+- Respond **"no"** if it does not or if you are unsure.
+- Do **not** provide any explanations or extra text—only "yes" or "no".
+- Be strict and conclusive; only lines that clearly indicate these events should return "yes".
+
+Log line: "{question}"
+Answer:"""
+
 template_app_error_cat = """You will get errors of training workloads application, for each line return the confidence of it as an hardware failure.
 
 Instructions:
@@ -81,21 +97,38 @@ Instructions:
 3. If you are identifying software issue give low confidence.
 3. If the issue is software give low confidence.
 4. If you are identifying collective operations, it's a software issue and not hardware issues.
-6. If you are identifying a NaN, inf or -inf values in the training process, it's also a hardware issue, try to identify which node suffers from NaN, inf or -inf values.
+6. If you are identifying a NaN values in the training process, it's also a hardware issue, try to identify which node suffers from NaN values.
 7. If you are identifying an initialization issues with GPU and NICs, it's also a hardware issue.
-8. If you are identifying a node infrastructure connection timeout, it's also a hardware issue.
-9. If you are identifying not GPU node connection timeout, it's a software issue.
 10. If you are identifying a storage issue, it's not an hardware issue.
 11. if you are identifying 'process down', it's not an hardware issue.
 12. If you are identifying cuda failure, it's an hardware issue.
-13. If you are identifying a host/node that is unreachable, it's an hardware issue.
-14. If you are identifying 'BrokenPipe', it's not an hardware issue.
-15. If you are identifying 'Exception raised', it's not an hardware issue.
-16. If you are identifying disk insufficient memory, it's not an hardware issue.
-17. If you are identifying GPU or node insufficient memory, it's not an hardware issue.
-18. If you are identifying CPU insufficient memory, it's not a hardware issue.
-19. If you are identifying unhandled cuda error, it's an hardware issue.
+13. If you are identifying a compute node that is unreachable, it's an hardware issue.
+14. If you are identifying an unresponsive compute node, it's an hardware issue.
+15. If you are identifying 'BrokenPipe', it's not an hardware issue.
+16. If you are identifying 'Exception raised', it's not an hardware issue.
+17. If you are identifying disk insufficient memory, it's not an hardware issue.
+18. If you are identifying GPU or node insufficient memory, it's not an hardware issue.
+19. If you are identifying CPU insufficient memory, it's not a hardware issue.
 20. If you are identifying connection reset by peer, it's not a hardware issue.
+
+This have to be the structure of your answer:
+"
+    <confidence>, number between 0-100 of being hardware issue.
+    Don't add additional information, don't add footer, don't add header.
+"
+
+This is the application error: {question}
+"""
+
+template_app_memory_resource_exhaustion = """You will get errors of training workloads application, for each line return the confidence of it as an GPU memory resource exhaustion failure.
+Instructions:
+1. If it's networking issue return confidence 0.
+2. If it's software issue return confidence 0.
+3. If it's related to data loading exhaustion crash, return confidence 90.
+4. If it's related to database, return confidence 0.
+5. If it's multi-threading issue return confidence 0.
+6. If the error is not clear, return confidence 0.
+7. If the error is GPU memory resource exhaustion failure, return confidence high.
 
 This have to be the structure of your answer:
 "
@@ -175,7 +208,7 @@ This have to be the structure of your answer:
 This is the application error: {question}
 """
 
-template_application_error_check = f"""You will get log line of training workloads application, return if the lines are error or not, if it's error return 'yes', if not return 'no'. You have to be sure about your answer.
+template_application_error_check = """You will get log line of training workloads application, return if the lines are error or not, if it's error return 'yes', if not return 'no'. You have to be sure about your answer.
 If you don't see content of error you must return 'no'.
 Don't add additional information, don't add header or footer.
 
@@ -185,41 +218,86 @@ You answer have to be 'yes' or 'no'.
 
 """
 
-template_hardware_category_prompt = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each category of errors. 
+template_application_crash_check = """You will get log lines of ai training job, return if the ai training job crashed or not, if it crashed return 'yes', if not return 'no'. You have to be sure about your answer.
+If you don't see content of errors you must return 'no'.
+Don't add additional information, don't add header or footer.
 
-    Instructions for categorization:
+You answer have to be 'yes' or 'no'.
 
-    HARDWARE, NUMERICAL INSTABILITY, MISCONFIGURATION, COMMUNICATION CONFIGURATION, COMPUTE COMMUNICATION, LACK OF RESOURCE, DATA LOADING
+"""
 
-    Additional instruction:
-    1. Give confidence level for each category, the sum of the confidences have to be 100.
-    2. Out of disk is not an hardware issue.
-    3. GPU or node insufficient memory is an hardware issue and not lack of resources.
-    4. socket timeout to a node, it's an hardware issue.
-    5. The first error that you are identifying - give higher confidence.
-    6. The last error that you are identifying - give lower confidence.
-    7. If you are identifying 'Got completion from peer' - give very high confidence for hardware error 
-    8. Try to identify NIC and IB hardware failures.
-    9. If you are identifying "Got async event : port error" - you have to ignore it.
-    10. Data-loading issue has lower priority than the other categories.
-    11. Missing file issues has lowest priority than the other errors.
+template_application_finish_check = """You will get log lines of ai training job, return if the ai training job finished successfully or not, if it finished successfully return 'yes', if not return 'no'. You have to be sure about your answer.
+Don't add additional information, don't add header or footer.
 
-    This have to be the structure of your answer, the justification is in the end of your answer, do add additional information:
-    "
-        'HARDWARE': <confidence>, the confidence level value between 0-100.
-        'NUMERICAL INSTABILITY': <confidence>, the confidence level value between 0-100.
-        'MISCONFIGURATION': <confidence>, the confidence level value between 0-100.
-        'COMMUNICATION CONFIGURATION': <confidence>, the confidence level value between 0-100.
-        'COMPUTE COMMUNICATION': <confidence>, the confidence level value between 0-100.
-        'LACK OF RESOURCE': <confidence>, the confidence level value between 0-100.
-        'DATA LOADING': <confidence>, the confidence level value between 0-100.
+You answer have to be 'yes' or 'no'.
 
-        'Justification: <justification> - unified justification based on all indications'
-    "
+"""
 
-    """
+template_hardware_category_prompt = """
+You are an expert in application logs. You will be given errors related to a job running across multiple nodes. Your task is to assign confidence levels for each error category.
 
-template_policy_instructions_training_started = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job.
+Error Categories:
+
+HARDWARE
+
+NUMERICAL INSTABILITY
+
+MISCONFIGURATION
+
+COMMUNICATION CONFIGURATION
+
+COMPUTE COMMUNICATION
+
+LACK OF RESOURCE
+
+DATA LOADING
+
+Instructions:
+
+The confidence levels must sum to 100.
+
+"Insufficient disk" is not a hardware issue.
+
+GPU/node out-of-memory is not a hardware issue and not a lack of resources issue.
+
+A socket timeout to a node is considered a hardware issue.
+
+The first error identified should be given higher confidence.
+
+The last error identified should be given lower confidence.
+
+If the error contains "Got completion from peer", assign very high confidence to hardware.
+
+Pay close attention to NIC and InfiniBand hardware failures.
+
+Ignore "Got async event: port error" completely.
+
+Data-loading issues have lower priority than other categories.
+
+Configuration issues are not hardware issues.
+
+Connection issues are not hardware issues.
+
+Missing files or variables are not hardware issues.
+
+Hardware issues overall should be given lower priority unless explicitly indicated.
+
+Output Structure:
+
+'HARDWARE': <confidence>,
+'NUMERICAL INSTABILITY': <confidence>,
+'MISCONFIGURATION': <confidence>,
+'COMMUNICATION CONFIGURATION': <confidence>,
+'COMPUTE COMMUNICATION': <confidence>,
+'LACK OF RESOURCE': <confidence>,
+'DATA LOADING': <confidence>,
+
+'Justification: <unified justification based on all evidence>'
+
+
+"""
+
+template_policy_instructions_training_started = """You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job.
         We have to decide if to restart immediately the job or not, suggest to: 'RESTART THE JOB IMMEDIATELY' or 'NOT RESTART THE JOB IMMEDIATELY'
 
             Instructions for policy suggestion:
@@ -229,28 +307,30 @@ template_policy_instructions_training_started = f"""You are expert on applicatio
             4. If the issues are not critical and intermittent you have to Suggest to RESTART THE JOB IMMEDIATELY.
             5. NCCL collective, is minor issue and intermittent - Suggest to RESTART THE JOB IMMEDIATELY.
             6. If the errors indicate a collective operation timeout in the NCCL this is not a critical issue.
-            7. If the issues are related to data processing but the training still processing after the errors, Suggest to RESTART THE JOB IMMEDIATELY.
+            7. If the issues are related to data processing but the training still progressing after the errors, Suggest to RESTART THE JOB IMMEDIATELY.
+            7. If the errors is related to incorrect model hyperparameters, invalid model structure, exploding gradients - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
             8. Look on the errors from the beginning to end.
-            9. If it's an error - suggest to restart the job. 
+            9. If it's an error - suggest to restart the job.
             10. If you are identifying Segmentation fault address not mapped - suggest to 'RESTART THE JOB IMMEDIATELY'.
             11. If do you see that the checkpointing format is not right - suggest to 'NOT RESTART THE JOB IMMEDIATELY'.
-            12. Errors from several ranks or nodes has higher importance than errors from many ranks and nodes. 
+            12. Errors from several ranks or nodes has higher importance than errors from many ranks and nodes.
             13. NCCL timeout has lower importance than the other errors when suggesting - suggest to restart the job.
             14. NCCL watchdog has lower importance than the other errors when suggesting - suggest to restart the job.
-            15. If the issues are related to lack of resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
-            16. If the issues are related to data loading exhaustion - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
-            17. Watchdog caught collective operation timeout has lower importance than the other errors when suggesting - suggest to restart the job.
-            18. Take in consideration all the errors that you get
-            19. connection reset by peer and EOFError has lower importance than the other errors, give higher importance to other errors.
-            20. If the errors indicate a collective operation timeout in the NCCL - suggest to restart the job.
-            21. Missing file issues has lower importance than the other errors when suggesting.
-            22. If restarting the job can't solve the errors, suggest to NOT RESTART THE JOB IMMEDIATELY.
-            23. If although the errors the training is continuing, suggest to RESTART THE JOB IMMEDIATELY.
-            24. If the job finished successfully, suggest to RESTART THE JOB IMMEDIATELY. 
+            15. If the issues are related to insufficient GPU, CPU, disk resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
+            16. If the issues are related to race condition or resource is busy - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            17. If the issues are related to data loading exhaustion - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            18. Watchdog caught collective operation timeout has lower importance than the other errors when suggesting - suggest to restart the job.
+            19. Take in consideration all the errors that you get
+            20. connection reset by peer and EOFError has lower importance than the other errors, give higher importance to other errors.
+            21. If the errors indicate a collective operation timeout in the NCCL - suggest to restart the job.
+            22. Missing file issues has lower importance than the other errors when suggesting.
+            23. If restarting the job can't solve the errors, suggest to NOT RESTART THE JOB IMMEDIATELY.
+            24. If although the errors the training is continuing, suggest to RESTART THE JOB IMMEDIATELY.
+            25. If the job finished successfully, suggest to RESTART THE JOB IMMEDIATELY.
 
         """
 
-template_policy_instructions_training_started_cut = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job.
+template_policy_instructions_training_started_cut = """You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job.
         We have to decide if to restart immediately the job or not, suggest to: 'RESTART THE JOB IMMEDIATELY' or 'NOT RESTART THE JOB IMMEDIATELY'
 
             Instructions for policy suggestion:
@@ -259,55 +339,58 @@ template_policy_instructions_training_started_cut = f"""You are expert on applic
             3. If the issues are not critical and intermittent you have to Suggest to RESTART THE JOB IMMEDIATELY.
             4. NCCL collective, is minor issue and intermittent - Suggest to RESTART THE JOB IMMEDIATELY.
             5. If the errors indicate a collective operation timeout in the NCCL this is not a critical issue.
-            6. If the issues are related to data processing but the training still processing after the errors, Suggest to RESTART THE JOB IMMEDIATELY.
-            7. If it's an error - suggest to restart the job. 
+            6. If the issues are related to data processing but the training still progressing after the errors, Suggest to RESTART THE JOB IMMEDIATELY.
+            7. If the errors is related to incorrect model hyperparameters, invalid model structure, exploding gradients - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
             8. Look on the errors from the beginning to end.
             9. If do you see that the checkpointing format is not right - suggest to 'NOT RESTART THE JOB IMMEDIATELY'.
-            10. Errors from several ranks or nodes has higher importance than errors from many ranks and nodes. 
+            10. Errors from several ranks or nodes has higher importance than errors from many ranks and nodes.
             11. If you are identifying Segmentation fault address not mapped - suggest to 'RESTART THE JOB IMMEDIATELY'.
             12. NCCL timeout has lower importance than the other errors when suggesting - suggest to restart the job.
             13. NCCL watchdog has lower importance than the other errors when suggesting - suggest to restart the job.
-            14. If the issues are related to lack of resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
-            15. If the issues are related to data loading exhaustion - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
-            16. Watchdog caught collective operation timeout has lower importance than the other errors when suggesting - suggest to restart the job.
-            17. Take in consideration all the errors that you get
-            18. connection reset by peer and EOFError has lower importance than the other errors, give higher importance to other errors.
-            19. If the errors indicate a collective operation timeout in the NCCL - suggest to restart the job.
-            20. Missing file issues has lower importance than the other errors when suggesting.
-            21. If restarting the job can't solve the errors, suggest to NOT RESTART THE JOB IMMEDIATELY.
-            22. If although the errors the training is continuing, suggest to RESTART THE JOB IMMEDIATELY.
-            23. If the job finished successfully, suggest to RESTART THE JOB IMMEDIATELY. 
+            14. If the issues are related to insufficient GPU, CPU, disk resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
+            15. If the issues are related to race condition or resource is busy - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            16. If the issues are related to data loading exhaustion - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            17. Watchdog caught collective operation timeout has lower importance than the other errors when suggesting - suggest to restart the job.
+            18. Take in consideration all the errors that you get
+            19. connection reset by peer and EOFError has lower importance than the other errors, give higher importance to other errors.
+            20. If the errors indicate a collective operation timeout in the NCCL - suggest to restart the job.
+            21. Missing file issues has lower importance than the other errors when suggesting.
+            22. If restarting the job can't solve the errors, suggest to NOT RESTART THE JOB IMMEDIATELY.
+            23. If although the errors the training is continuing, suggest to RESTART THE JOB IMMEDIATELY.
+            24. If the job finished successfully, suggest to RESTART THE JOB IMMEDIATELY.
 
         """
 
-template_policy_instructions_training_not_started = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job. 
+template_policy_instructions_training_not_started = """You are expert on application logs, you will get errors that are related to a job running by several nodes, give confidence level for each policy to restart the next job.
         We have to decide if to restart immediately the job or not, suggest to: 'RESTART THE JOB IMMEDIATELY' or 'NOT RESTART THE JOB IMMEDIATELY'
 
                     Instructions for policy suggestion:
                     1. If the issues just related to NCCL watchdog errors - ProcessGroupNCCL.cpp - suggest to 'Suggest to RESTART THE JOB IMMEDIATELY'.
                     2. Look on the errors from the beginning to end.
-                    3. Errors from several ranks or nodes has higher importance than errors from many ranks and nodes. 
+                    3. Errors from several ranks or nodes has higher importance than errors from many ranks and nodes.
                     4. If the issues are not critical and intermittent you have to Suggest to RESTART THE JOB IMMEDIATELY
                     5. NCCL collective, is minor issue and intermittent - Suggest to RESTART THE JOB IMMEDIATELY.
                     6. If the errors indicate a collective operation timeout in the NCCL this is not a critical issue.
+                    7. If the errors is related to incorrect model hyperparameters, invalid model structure, exploding gradients - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
                     7. NCCL timeout has lower importance than the other errors when suggesting - suggest to restart the job.
                     8. NCCL watchdog has lower importance than the other errors when suggesting - suggest to restart the job.
-                    9. If it's an error - suggest to restart the job. 
+                    9. If it's an error - suggest to restart the job.
                     10. If you are identifying Segmentation fault address not mapped - suggest to 'RESTART THE JOB IMMEDIATELY'.
-                    11. If the issues are related to lack of resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
-                    12. If the issues are related to data loading exhaustion - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
-                    13. ProcessGroupNCCL taking the entire process down - suggest to 'Suggest to RESTART THE JOB IMMEDIATELY'.
-                    14. Watchdog caught collective operation timeout has lower importance than the other errors when suggesting - suggest to restart the job.
-                    15. Take in consideration all the errors that you get
-                    16. connection reset by peer and EOFError has lower importance than the other errors, give higher importance to other errors.
-                    17. If the errors indicate a collective operation timeout in the NCCL - suggest to restart the job.
-                    18. Issues with missing file with randomize path has lower importance than the other errors when suggesting.
-                    19. If restarting the job can't solve the errors, suggest to NOT RESTART THE JOB IMMEDIATELY.
-                    20. If the job finished successfully, suggest to RESTART THE JOB IMMEDIATELY. 
+                    11. If the issues are related to insufficient GPU, CPU, disk resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
+                    12. If the issues are related to race condition or resource is busy - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+                    13. If the issues are related to data loading exhaustion - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+                    14. ProcessGroupNCCL taking the entire process down - suggest to 'Suggest to RESTART THE JOB IMMEDIATELY'.
+                    15. Watchdog caught collective operation timeout has lower importance than the other errors when suggesting - suggest to restart the job.
+                    16. Take in consideration all the errors that you get
+                    17. connection reset by peer and EOFError has lower importance than the other errors, give higher importance to other errors.
+                    18. If the errors indicate a collective operation timeout in the NCCL - suggest to restart the job.
+                    19. Issues with missing file with randomize path has lower importance than the other errors when suggesting.
+                    20. If restarting the job can't solve the errors, suggest to NOT RESTART THE JOB IMMEDIATELY.
+                    21. If the job finished successfully, suggest to RESTART THE JOB IMMEDIATELY.
 
                 """
 
-template_policy_instructions_output_format = f"""Additional instruction:
+template_policy_instructions_output_format = """Additional instruction:
     Give confidence level for each policy, the sum of the confidences have to be 100.
 
     This have to be the structure of your answer, without adding additional information:
@@ -320,7 +403,7 @@ template_policy_instructions_output_format = f"""Additional instruction:
 
     """
 
-template_compute_networking_prompt = f"""Identify if the errors are related to the 'compute' or 'networking'. Provide confidence level of being related to compute or networking.
+template_compute_networking_prompt = """Identify if the errors are related to the 'compute' or 'networking'. Provide confidence level of being related to compute or networking.
     The summary of the confidences have to be equal to 100.
     You have to not add footer or header, don't add additional information.
 
@@ -331,15 +414,14 @@ template_compute_networking_prompt = f"""Identify if the errors are related to t
 
     """
 
-cordon_node_global_template = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, based on that provides a confidence level for recommending if to cordon (make them unschedulable) nodes or not.
+cordon_node_global_template_num = """You are expert on application logs, you will get errors that are related to a job running by several nodes, based on that provides a confidence level for recommending if to cordon (make them unschedulable) nodes or not.
 
         Instructions to cordon the nodes:
         1. If you are identifying hardware failures related to the nodes, recommend to cordon the nodes (nodes are identified by name or IP).
-        2. If you are identifying that reporting about NaN, inf or -inf values, it's also a hardware issue, identify which node suffers from NaN, inf or -inf values. recommend to cordon the node. provide high confidence.
         3. If you are identifying that reporting about NODE FAILURE, it's also a hardware issue, identify which node suffers from NODE FAILURE. for example:   node3: * <node> * DUE TO NODE FAILURE, SEE SLURMCTLD LOG FOR DETAILS *** - <node> is the failed node, node3 is not the failed node
         4. If you are identifying NCCL hardware issue or rmda issue, it's a hardware issue, recommend to cordon the node. provide high confidence.
         5. If you are identifying many hardware issues on the same node, it's a hardware issue, recommend to cordon the node. provide high confidence.
-        6. If you are identifying a node that reporting about networking connection timeout from single node, recommend to cordon the node. provide high confidence.
+        6. If you are identifying a node that reporting about networking connection timeout from single compute node, recommend to cordon the node. provide high confidence.
 
         Instructions to not cordon the nodes:
         1. If you are identifying issues that are not related to hardware failures, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
@@ -349,7 +431,7 @@ cordon_node_global_template = f"""You are expert on application logs, you will g
         5. If you are identifying collective operations, it's a software issue and not hardware issues. don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
         6. If you are identifying NCCL collective operation timeout, it's a software issue and not hardware issues. don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
         7. If you are identifying disk insufficient memory, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
-        8. If you are identifying GPU insufficient memory, don't recommend to cordon the reporting nodes, return "Nodes: None", with low confidence.
+        8. If you are identifying GPU insufficient memory, don't recommend to cordon the reporting nodes, return "Node: None", with low confidence.
         9. If you are identifying CPU insufficient memory, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
         10. If you are identifying a node that are reporting about connection issue to a server, don't recommend to cordon the nodes, you have to return "Nodes: None", with low confidence.
         12. If you are identifying an error across many nodes, it's a systematic issue and not hardware failure. don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
@@ -361,13 +443,9 @@ cordon_node_global_template = f"""You are expert on application logs, you will g
         1. If you are identifying that the errors are related, base your decision on all these errors together, if the errors are not related to each other, look on them separately.
         2. The list of issues are in chronological order.
         3. If the root cause for the issues is software - don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
-        5. If you are identifying Segmentation fault: address not mapped from more than 1 node, you have to not recommend to cordon the nodes, you have to return "Nodes: None", with low confidence.
         6. If you are identifying multiple nodes to cordon - if the nodes has the same error give same confidence.
         7. Return all the nodes that do you recommend to cordon.
         8. You have to not add header or footer, don't add additional information.
-
-        Additional information:
-        if do you see the following errors: "node:<node> networking error peer node <IP> - node<node> and <IP> can be potential for cordoning.
 
         Your answer should be in the following structure without adding more text:
         "
@@ -380,15 +458,14 @@ cordon_node_global_template = f"""You are expert on application logs, you will g
 
         """
 
-cordon_node_global_1o1_template = f"""You are expert on application logs, you will get errors that are related to a job running by several nodes, based on that provides a confidence level for recommending if to cordon (make them unschedulable) nodes or not.
+cordon_node_global_1o1_template_num = """You are expert on application logs, you will get errors that are related to a job running by several nodes, based on that provides a confidence level for recommending if to cordon (make them unschedulable) nodes or not.
 
                 Instructions to cordon the nodes:
                 1. If you are identifying hardware failures related to the nodes, recommend to cordon the nodes (nodes are identified by name or IP).
-                2. If you are identifying that reporting about NaN, inf or -inf values in the training process, it's also a hardware issue, identify which node suffers from NaN, inf or -inf values. recommend to cordon the node. provide high confidence.
                 3. If you are identifying that reporting about NODE FAILURE, it's also a hardware issue, identify which node suffers from NODE FAILURE. for example:   node3: * <node> * DUE TO NODE FAILURE, SEE SLURMCTLD LOG FOR DETAILS *** - <node> is the failed node, node3 is not the failed node
                 4. If you are identifying NCCL hardware issue or rmda issue, it's a hardware issue, recommend to cordon the node. provide high confidence.
                 5. If you are identifying many hardware issues on the same node, it's a hardware issue, recommend to cordon the node. provide high confidence.
-                6. If you are identifying a node that reporting about networking connection timeout from single node, recommend to cordon the node. provide high confidence.
+                6. If you are identifying a node that reporting about networking connection timeout from single compute node, recommend to cordon the node. provide high confidence.
 
                 Instructions to not cordon the nodes:
                 1. If you are identifying issues that are not related to hardware failures, don't recommend to cordon the nodes, return "Node: None", with low confidence.
@@ -409,14 +486,9 @@ cordon_node_global_1o1_template = f"""You are expert on application logs, you wi
                 1. If you are identifying that the errors are related, base your decision on all these errors together, if the errors are not related to each other, look on them separately.
                 2. The list of issues are in chronological order.
                 3. If the root cause for the issues is software - don't recommend to cordon the nodes, return "Node: None", with low confidence.
-                5. If you are identifying Segmentation fault: address not mapped from more than 1 node, you have to not recommend to cordon the nodes, you have to return "Node: None", with low confidence.
                 6. Return all the nodes that do you recommend to cordon.
                 7. The output have to be a list of all the nodes to cordon.
                 8. You have to not add header or footer, don't add additional information.
-
-
-                Additional information:
-                if do you see the following errors: "node:<node> networking error peer node <IP> - node<node> and <IP> can be potential for cordoning.
 
                 Your answer should be a list of nodes to cordon, for each node create the following structure without adding more text:
                 "
@@ -452,22 +524,142 @@ cordon_node_global_1o1_template = f"""You are expert on application logs, you wi
                     don't add additional information, don't add footer, don't add header.
 
                 """
-suggest_not_restart_not_started = """ 
+
+cordon_node_global_template_notnum = """You are expert on application logs, you will get errors that are related to a job running by several nodes, based on that provides a confidence level for recommending if to cordon (make them unschedulable) nodes or not.
+
+        Instructions to cordon the nodes:
+        1. If you are identifying hardware failures related to the nodes, recommend to cordon the nodes (nodes are identified by name or IP).
+        3. If you are identifying that reporting about NODE FAILURE, it's also a hardware issue, identify which node suffers from NODE FAILURE. for example:   node3: * <node> * DUE TO NODE FAILURE, SEE SLURMCTLD LOG FOR DETAILS *** - <node> is the failed node, node3 is not the failed node
+        4. If you are identifying NCCL hardware issue or rmda issue, it's a hardware issue, recommend to cordon the node. provide high confidence.
+        5. If you are identifying many hardware issues on the same node, it's a hardware issue, recommend to cordon the node. provide high confidence.
+        6. If you are identifying a node that reporting about networking connection timeout from single compute node, recommend to cordon the node. provide high confidence.
+        8. If you are identifying GPU or node memory exhaustion from single node, recommend to cordon the node. provide high confidence.
+
+        Instructions to not cordon the nodes:
+        1. If you are identifying issues that are not related to hardware failures, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        2. If you are identifying issues that are related to software issues, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        3. If you are identifying that the root cause for the issues are software issues, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        4. You have to take this in your decision: If you are identifying an error across many nodes, probably it's a systematic issue and not hardware failure, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        5. If you are identifying collective operations, it's a software issue and not hardware issues. don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        6. If you are identifying NCCL collective operation timeout, it's a software issue and not hardware issues. don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        7. If you are identifying disk insufficient memory, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        9. If you are identifying CPU insufficient memory, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        10. If you are identifying a node that are reporting about connection issue to a server, don't recommend to cordon the nodes, you have to return "Nodes: None", with low confidence.
+        12. If you are identifying an error across many nodes, it's a systematic issue and not hardware failure. don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        13. If you are identifying hardware file system issue or storage issue, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        14. If you have any other guesses besides hardware, don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+
+
+        Additional instructions:
+        1. If you are identifying that the errors are related, base your decision on all these errors together, if the errors are not related to each other, look on them separately.
+        2. The list of issues are in chronological order.
+        3. If the root cause for the issues is software - don't recommend to cordon the nodes, return "Nodes: None", with low confidence.
+        6. If you are identifying multiple nodes to cordon - if the nodes has the same error give same confidence.
+        7. Return all the nodes that do you recommend to cordon.
+        8. You have to not add header or footer, don't add additional information.
+
+        Additional information:
+        Try to identify node name or IP that is the root cause of the hardware failure, if you don't identify node name or IP, return "Nodes: None".
+
+        Your answer should be in the following structure without adding more text:
+        "
+        Nodes: <nodes>, Confidence: <confidence>, Justification: <justification>
+        "
+
+        <nodes> - node names or IPs, you can have multiple nodes.
+        <confidence> - numeric value between 0-100.
+        <justification> - Justification why to cordon.
+
+        """
+
+cordon_node_global_1o1_template_notnum = """You are expert on application logs, you will get errors that are related to a job running by several nodes, based on that provides a confidence level for recommending if to cordon (make them unschedulable) nodes or not.
+
+                Instructions to cordon the nodes:
+                1. If you are identifying hardware failures related to the nodes, recommend to cordon the nodes (nodes are identified by name or IP).
+                3. If you are identifying that reporting about NODE FAILURE, it's also a hardware issue, identify which node suffers from NODE FAILURE. for example:   node3: * <node> * DUE TO NODE FAILURE, SEE SLURMCTLD LOG FOR DETAILS *** - <node> is the failed node, node3 is not the failed node
+                4. If you are identifying NCCL hardware issue or rmda issue, it's a hardware issue, recommend to cordon the node. provide high confidence.
+                5. If you are identifying many hardware issues on the same node, it's a hardware issue, recommend to cordon the node. provide high confidence.
+                6. If you are identifying a node that reporting about networking connection timeout from single compute node, recommend to cordon the node. provide high confidence.
+                8. If you are identifying GPU or node memory exhaustion from single node, recommend to cordon the node. provide high confidence.
+
+                Instructions to not cordon the nodes:
+                1. If you are identifying issues that are not related to hardware failures, don't recommend to cordon the nodes, return "Node: None", with low confidence.
+                2. If you are identifying issues that are related to software issues, don't recommend to cordon the nodes, return "Node: None", with low confidence.
+                3. You have to take this in your decision: If you are identifying an error across many nodes, probably it's a systematic issue and not hardware failure, don't recommend to cordon the nodes, return "Node: None", with low confidence.
+                4. If you are identifying collective operations, it's a software issue and not hardware issues. don't recommend to cordon the nodes, return "Node: None", with low confidence.
+                5. If you are identifying NCCL collective operation timeout, it's a software issue and not hardware issues. don't recommend to cordon the nodes, return "Node: None", with low confidence.
+                6. If you are identifying disk insufficient memory, don't recommend to cordon the nodes, return "Node: None", with low confidence.
+                7. If you are identifying GPU insufficient memory, don't recommend to cordon the reporting nodes.
+                8. If you are identifying CPU insufficient memory, don't recommend to cordon the nodes, return "Node: None", with low confidence.
+                9. If you are identifying many nodes that are reporting about connection issue to many different nodes, don't recommend to cordon the nodes, you have to return "Node: None", with low confidence.
+                11. If you are identifying an error across many nodes, it's a systematic issue and not hardware failure. don't recommend to cordon the nodes, return "Node: None", with low confidence.
+                12. If you are identifying hardware file system issue or storage issue, don't recommend to cordon the nodes, return "Node: None", with low confidence.
+                13. If you have any other guesses besides hardware, don't recommend to cordon the nodes, return "Node: None", with low confidence.
+
+
+                Additional instructions:
+                1. If you are identifying that the errors are related, base your decision on all these errors together, if the errors are not related to each other, look on them separately.
+                2. The list of issues are in chronological order.
+                3. If the root cause for the issues is software - don't recommend to cordon the nodes, return "Node: None", with low confidence.
+                6. Return all the nodes that do you recommend to cordon.
+                7. The output have to be a list of all the nodes to cordon.
+                8. You have to not add header or footer, don't add additional information.
+
+
+                Additional information:
+                Try to identify node name or IP that is the root cause of the hardware failure, if you don't identify node name or IP, return "Node: None".
+
+                Your answer should be a list of nodes to cordon, for each node create the following structure without adding more text:
+                "
+                Node: <node>, Confidence: <confidence>, Justification: <justification>
+                "
+
+                <node> - node can identified by name <name> or IP <IP>.
+                <confidence> - numeric value between 0-100.
+                <justification> - Justification why to cordon.
+                don't add additional information, don't add footer, don't add header.
+
+                Examples:
+
+                For 1 node:
+                    "
+                    Node: <node>, Confidence: <confidence>, Justification: <justification>
+                    "
+                    don't add additional information, don't add footer, don't add header.
+
+                For 2 node:
+                    "
+                    Node: <node>, Confidence: <confidence>, Justification: <justification>
+                    Node: <node>, Confidence: <confidence>, Justification: <justification>
+                    "
+                    don't add additional information, don't add footer, don't add header.
+
+                For 3 node:
+                    "
+                    Node: <node>, Confidence: <confidence>, Justification: <justification>
+                    Node: <node>, Confidence: <confidence>, Justification: <justification>
+                    Node: <node>, Confidence: <confidence>, Justification: <justification>
+                    "
+                    don't add additional information, don't add footer, don't add header.
+
+                """
+
+suggest_not_restart_not_started = """
             1. If you are identifying that the issue is a configuration issue with communication, model, missing parameters - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY - this instruction has higher priority.
             2. If you are identifying that the issue is a configuration issue with missing parameters - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY - this instruction has higher priority.
             3. If you are identifying that the issue with missing parameters - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY - this instruction has higher priority.
             5. If you are identifying that the issue is a coding or programming issue - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY - this instruction has higher priority.
-            6. If you are identifying that the issue is due to lack of resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
+            6. If you are identifying that the issue is insufficient GPU, CPU, disk resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
             7. If you are identifying that the issue is storage persistent issue - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
             8. If you are identifying an issue with saving checkpointing into the directory - you have to Suggest to NOT RESTART THE JOB IMMEDIATELY - because probably by restarting the job the error will remain.
             9. If you are identifying GPU initialization issue from many ranks - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
             10. If you are identifying a permission denied issue or unauthorized - you have to Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY - this instruction has higher priority.
             11. If the user need to intervene to fix the issue - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
-            12. If you are identifying multiple nodes that are reporting about hardware because probably it's a code issue- you have to Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.     
+            12. If you are identifying multiple nodes that are reporting about hardware because probably it's a code issue- you have to Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
             """
 suggest_not_restart_started = """
             1. If you are identifying that the issue is a configuration issue with communication, model, missing parameters - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
-            2. If you are identifying that the issue is due to lack of resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
+            2. If you are identifying that the issue is due to insufficient GPU, CPU, disk resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
             3. If you are identifying that the issue with missing parameters - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY - this instruction has higher priority.
             4. If you are identifying that the issue is a coding or programming issue - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY - this instruction has higher priority.
             5. If you are identifying that the checkpointing didn't happen and restarting the job the error will be consistent - you have to Suggest to NOT RESTART THE JOB IMMEDIATELY.
@@ -475,7 +667,7 @@ suggest_not_restart_started = """
             7. If you are identifying a terminal data corruption which restarting the job won't solve the data corruption - you have to Suggest to NOT RESTART THE JOB IMMEDIATELY.
             8. If you are identifying a data missing - you have to Suggest to NOT RESTART THE JOB IMMEDIATELY.
             9. If you are identifying a permission denied issue or unauthorized - you have to Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY - this instruction has higher priority.
-            10. If you are identifying multiple nodes that are reporting about hardware because probably it's a code issue- you have to Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.     
+            10. If you are identifying multiple nodes that are reporting about hardware because probably it's a code issue- you have to Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
             """
 suggest_restart_not_started = """
             1. If you are identifying a timeout in the connection to a storage - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
@@ -483,10 +675,11 @@ suggest_restart_not_started = """
             3. If you are identifying an issue with numerical instability or hardware - you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
             4. If you are identifying an GPU initialization issue, it's an intermittent issues - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
             5. If you are identifying a GPU driver issue, it's an intermittent issues - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
-            6. If you are identifying pushreceive expecting - receiving issues, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
-            7. If you are identifying networking or infiniband infrastructure issue, you have to Suggest to RESTART THE JOB IMMEDIATELY because we eliminated the issue, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
-            8. If you are identifying a communication issue between the nodes, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
-            9. If you are identifying collective operations issues between the nodes, Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            6. If you are identifying that the issue is race condition or resource is busy - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            7. If you are identifying pushreceive expecting - receiving issues, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            8. If you are identifying networking or infiniband infrastructure issue, you have to Suggest to RESTART THE JOB IMMEDIATELY because we eliminated the issue, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            9. If you are identifying a communication issue between the nodes, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            10. If you are identifying collective operations issues between the nodes, Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
             """
 suggest_restart_started = """
             1. If you are identifying a timeout in the connection to a storage, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
@@ -495,14 +688,15 @@ suggest_restart_started = """
             4. If you are identifying that the issue is a data loading broken pipe or data loading exhaustion - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
             5. If you are identifying a communication issue, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
             6. If you are identifying pushreceive expecting - receiving issues, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
-            7. If you are identifying an issue with numerical instability or hardware - you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.       
-            8. If you are identifying networking or infiniband issue, you have to Suggest to RESTART THE JOB IMMEDIATELY because we eliminated the issue, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
-            9. If you are identifying communication issues between nodes, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY - but the rest of errors have higher priority.
-            10. If you are identifying failed saving model while there is a connection issue, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            7. If you are identifying that the issue is race condition or resource is busy - Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            8. If you are identifying an issue with numerical instability or hardware - you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            9. If you are identifying networking or infiniband issue, you have to Suggest to RESTART THE JOB IMMEDIATELY because we eliminated the issue, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
+            10. If you are identifying communication issues between nodes, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY - but the rest of errors have higher priority.
+            11. If you are identifying failed saving model while there is a connection issue, you have to Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
             13. If you are identifying "corrupted size vs. prev_size while consolidating", "Aborted", "double free or corruption", Suggest to RESTART THE JOB IMMEDIATELY, Don't suggest to NOT RESTART THE JOB IMMEDIATELY.
             """
 
-proposed_solution_text  = """
+proposed_solution_text = """
 You are expert on application logs, you will get errors that are related to a training job, provide unified explanation how to resolve the issues.
 Ignore errors that are not relevant. Ignore errors that are not the cause of the failure. If possible suggest configuration parameters to solve the issue.
 Increasing the NCCL timeout parameter is less important - if do you want to recommend about that, use it if just if you don't have other recommendations. Don't mention that in cases that it's not relevant.
