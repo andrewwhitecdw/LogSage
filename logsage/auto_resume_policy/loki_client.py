@@ -7,15 +7,17 @@
 #  license agreement from NVIDIA CORPORATION is strictly prohibited.
 
 import json
+import logging
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
 import requests
-from loguru import logger
 from requests.adapters import HTTPAdapter
-from urllib3 import Retry
+from requests.packages.urllib3.util.retry import Retry
 
 _REQUESTS_SESSION_MAX_POOLSIZE = 100
+
+logger = logging.getLogger(__name__)
 
 
 class QueryResult(NamedTuple):

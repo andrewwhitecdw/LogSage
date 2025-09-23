@@ -29,6 +29,16 @@ packages = [
 
 [tool.poetry.dependencies]
 python = ">=3.11,<4.0"
+# Core runtime dependencies
+langchain-nvidia-ai-endpoints = "^0.3.18"
+langchain-core = "^0.3.76"
+langchain = "^0.3.27"
+pandas = "^2.3.2"
+numpy = "^2.3.3"
+fastapi = "^0.116.2"
+requests = "^2.32.5"
+# Optional: nvdataflow - add if needed with appropriate source
+# nvdataflow = { version = "*", source = "nv-private-pypi" }
 
 [tool.poetry.group.dev.dependencies]
 pre-commit = "^4.2.0"
@@ -38,14 +48,6 @@ bump2version = "^1.0.1"
 licensecheck = "^2025.1.0"
 mypy = "^1.0.0"
 ruff = "^0.12.2"
-langchain-nvidia-ai-endpoints = "^0.3.18"
-langchain-core = "^0.3.76"
-pandas = "^2.3.2"
-numpy = "^2.3.3"
-streamlit = "^1.49.1"
-langchain = "^0.3.27"
-fastapi = "^0.116.2"
-requests = "^2.32.5"
 
 [[tool.poetry.source]]
 name = "PyPI"
@@ -75,7 +77,7 @@ build-backend = "poetry.core.masonry.api"
 # Ruff configuration - replaces Black, isort, and most Pylint rules
 [tool.ruff]
 line-length = 120
-target-version = "py313"
+target-version = "py311"
 extend-exclude = [
     ".git",
     ".venv",
@@ -215,7 +217,7 @@ filterwarnings = [
 
 # MyPy configuration - for type checking
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
