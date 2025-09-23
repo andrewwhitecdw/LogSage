@@ -308,7 +308,7 @@ def get_proposed_solution_policies(
     logger.info("Policy suggestion started")
 
     # Create the log based errors, iterations and stacktraces to LLM context size
-    if directory == False:
+    if not directory:
         application_log, flag_remove = compress_application_log_ordered_cut(
             app_data.application_errors_list_iteration,
             app_data.traceback_dict.copy(),
@@ -351,7 +351,7 @@ def get_proposed_solution_policies(
 
     # General instructions
     if app_data.training_started == "JOB STARTED":
-        if flag_remove == False:
+        if not flag_remove:
             template_policy_instructions = template_policy_instructions_training_started
         else:
             template_policy_instructions = template_policy_instructions_training_started_cut
@@ -372,7 +372,7 @@ def get_proposed_solution_policies(
     if app_data.training_started == "JOB STARTED":
         started_flag = True
 
-    if started_flag == False:
+    if not started_flag:
         template_policy_instructions += """
 
         Additional information: The job training didn't start, the errors may be the reason for preventing the job training, take it in consideration when suggesting resume policy.
@@ -1013,7 +1013,7 @@ def get_cordon_nodes(
         """
         if len(errors_list_hardware_full) > 0 and gpu_ranks_flag:
             application_log_hardware = compress_application_log_2(errors_list_hardware_full)
-        if len(errors_list_hardware_full) > 0 and gpu_ranks_flag == False:
+        if len(errors_list_hardware_full) > 0 and not gpu_ranks_flag:
             application_log_hardware = "\n".join([error[0] for error in errors_list_hardware_full])
             application_log_hardware = application_log_hardware[:CONTEXT_SIZE]
 

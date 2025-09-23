@@ -39,6 +39,7 @@ fastapi = "^0.116.2"
 requests = "^2.32.5"
 # Optional: nvdataflow - add if needed with appropriate source
 # nvdataflow = { version = "*", source = "nv-private-pypi" }
+drain3 = "^0.9.11"
 
 [tool.poetry.group.dev.dependencies]
 pre-commit = "^4.2.0"

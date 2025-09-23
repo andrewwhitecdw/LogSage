@@ -10,6 +10,7 @@ import os
 import re
 
 import pandas as pd
+import requests
 from drain3.drain import Drain
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, PromptTemplate
@@ -17,11 +18,7 @@ from langchain_core.runnables import RunnablePassthrough
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
 from logsage.auto_resume_policy.attribution_classes import ApplicationData, LRUCache  # .
-from logsage.auto_resume_policy.consts import (
-    BATCH_WIDTH,
-    CONTEXT_SIZE,
-    LLM_ENDPOINT_FAILED,
-)
+from logsage.auto_resume_policy.consts import BATCH_WIDTH, CONTEXT_SIZE, LLM_ENDPOINT_FAILED
 from logsage.auto_resume_policy.prompts import (
     template_app_error_extraction,
     template_app_error_extraction_validation,  # .
@@ -48,8 +45,6 @@ from logsage.auto_resume_policy.utils import (
 
 # setup uvicorn logger
 logger = logging.getLogger(__name__)
-
-import requests
 
 
 def get_llm_batch_answers(text_list, max_retries=5):
@@ -424,7 +419,7 @@ def return_application_errors(
     for i, text in enumerate(tm_text):
         tm_text_iteration.append(text)
         if check_if_iteration(text):
-            if iteration_flag == False:
+            if not iteration_flag:
                 tm_text_iteration = [text]
                 iteration_flag = True
 
@@ -443,12 +438,12 @@ def return_application_errors(
     tm_text_iteration_pattern_check = [
         tm_text_iteration_pattern_check[i]
         for i in range(len(tm_text_iteration_pattern_check))
-        if check_if_iteration(tm_text_iteration_check[i]) == False
+        if not check_if_iteration(tm_text_iteration_check[i])
     ]
     tm_text_iteration_check = [
         tm_text_iteration_check[i]
         for i in range(len(tm_text_iteration_check))
-        if check_if_iteration(tm_text_iteration_check[i]) == False
+        if not check_if_iteration(tm_text_iteration_check[i])
     ]
 
     prompt_iteration = ChatPromptTemplate.from_template(template_app_iteration)
@@ -463,10 +458,10 @@ def return_application_errors(
         if iteration_answer == "yes":
             tm_text_iteration_pattern.append(tm_text_iteration_pattern_check[i])
 
-    if iteration_flag == False and len(tm_text_iteration_pattern) > 0:
+    if not iteration_flag and len(tm_text_iteration_pattern) > 0:
         flag_iteration = False
         for i, line_pattern in enumerate(tm_text_pattern_original):
-            if line_pattern in tm_text_iteration_pattern and flag_iteration == False:
+            if line_pattern in tm_text_iteration_pattern and not flag_iteration:
                 tm_text_iteration = [tm_text_original[i]]
                 tm_text_iteration_pattern = [line_pattern]
                 flag_iteration = True
@@ -749,7 +744,7 @@ def return_application_errors_directory(
     for i, text in enumerate(tm_text):
         tm_text_iteration.append(text)
         if check_if_iteration(text):
-            if iteration_flag == False:
+            if not iteration_flag:
                 tm_text_iteration = [text]
                 iteration_flag = True
 
