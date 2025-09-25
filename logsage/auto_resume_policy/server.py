@@ -8,14 +8,19 @@
 
 import json
 import logging
-import os
+import sys
 from datetime import datetime, timedelta
 from functools import lru_cache
-from http.client import HTTPException
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
+
+try:
+    from importlib.metadata import version
+    __version__ = version("logsage")
+except Exception:
+    __version__ = "0.0.1"  # Fallback version
 
 from logsage.auto_resume_policy.attribution_classes import (
     AppLogs,
@@ -28,6 +33,7 @@ from logsage.auto_resume_policy.attribution_classes import (
     LogsRequest,
     NewAttributionRequest,
 )
+from logsage.auto_resume_policy.config import Settings
 from logsage.auto_resume_policy.consts import llm_model
 from logsage.auto_resume_policy.log_sage import (
     append_logs,
@@ -40,65 +46,142 @@ from logsage.auto_resume_policy.loki_client import LokiLogFetcher
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-
-# App configuration
-class Config:
-    MAX_JOB_AGE_DAYS: int = int(os.environ.get("MAX_JOB_AGE_DAYS", "7"))
-    LOKI_AUTH_TOKEN: str = os.environ.get("LOKI_AUTH_TOKEN", "")
-    LOKI_URL: str = os.environ.get("LOKI_URL", "https://otys-cs-logs.nvidia.com")
-    FAST_API_ROOT_PATH: str = os.environ.get("FAST_API_ROOT_PATH", "")
-    DEBUG: bool = os.environ.get("DEBUG", "false").lower() == "true"
-    NVIDIA_API_KEY: str = os.environ.get("NVIDIA_API_KEY", "")
-
-    CLUSTER_NAME_ID_MAP = {
-        "cw-dfw": "draco-cw-DFW",
-        "cw-pdx": "draco-cw-PDX",
-        "aws-iad": "draco-aws-IAD",
-    }
-
-
-config = Config()
+# Load configuration
+config = Settings()
 
 # Setup FastAPI app
 app = FastAPI(
     title="Log Analysis Service",
+    version=__version__,
+    description="""
+    ## Overview
+    Service for extracting meaningful findings from SLURM job logs via LLM prompting.
+    
+    ## Features
+    - Fetch job logs from Loki
+    - Generate error attributions using NVIDIA AI
+    - Process and analyze log streams
+    
+    ## Authentication
+    Currently no authentication required (TODO: Add API key authentication)
+    """,
     summary="Service which extracts meaningful findings from SLURM job logs via LLM prompting.",
     contact={
-        "name": "NVIDIA APS AI Efficiency Team",
-        "email": "APS_AI_Efficiency@exchange.nvidia.com",
+        "name": "NVIDIA Networking AI Security Team",
+        "email": "helisha@nvidia.com",
     },
-    root_path=config.FAST_API_ROOT_PATH,
-    debug=config.DEBUG,
+    root_path=config.fast_api_root_path,
+    debug=config.debug,
+    docs_url="/docs",  # Swagger UI
+    redoc_url="/redoc",  # ReDoc
+    openapi_url="/openapi.json",
+    openapi_tags=[
+        {
+            "name": "Health",
+            "description": "Health check endpoints",
+        },
+        {
+            "name": "System",
+            "description": "System information and metadata",
+        },
+        {
+            "name": "Logs",
+            "description": "Log retrieval operations",
+        },
+        {
+            "name": "Error Analysis",
+            "description": "Error attribution and analysis endpoints",
+        },
+    ],
 )
 
 # Setup Loki client
-loki_client = LokiLogFetcher(loki_url=config.LOKI_URL, auth_token=config.LOKI_AUTH_TOKEN)
+loki_client = LokiLogFetcher(loki_url=config.loki_url, auth_token=config.loki_auth_token)
 
 
 @lru_cache
 def get_llm():
     """Get cached LLM instance."""
-    return ChatNVIDIA(model=llm_model, api_key=config.NVIDIA_API_KEY, top_p=1, top_k=1, temperature=0, seed=0)
+    return ChatNVIDIA(model=llm_model, api_key=config.nvidia_api_key, top_p=1, top_k=1, temperature=0, seed=0)
 
 
-@app.get("/healthz")
+@app.on_event("startup")
+async def startup_event():
+    """Validate configuration on startup."""
+    logger.info(f"Starting Log Analysis Service v{__version__}")
+    logger.info(f"Debug mode: {config.debug}")
+    logger.info(f"Max job age: {config.max_job_age_days} days")
+
+    # Validate required configuration
+    if config.is_production():
+        try:
+            config.require_auth_tokens()
+            logger.info("All required authentication tokens are present")
+        except ValueError as e:
+            logger.error(f"Configuration error: {e}")
+            raise
+
+    # Test Loki connection
+    logger.info(f"Loki URL: {config.loki_url}")
+
+
+@app.get("/healthz", tags=["Health"], summary="Health Check", description="Check if the service is running")
 async def healthcheck():
-    """Health check endpoint."""
+    """Health check endpoint.
+    
+    Returns:
+        dict: Status response with 'OK' if service is healthy
+    """
     return {"status": "OK"}
 
 
-@app.get("/logs")
-def logs_for_job(cluster_name: Literal["cw-dfw", "cw-pdx", "aws-iad"], job_id: str) -> JobLogsResult:
-    """Fetch logs for a specific job."""
+@app.get("/version", tags=["System"], summary="Get Version", description="Get the current API version")
+async def get_version():
+    """Get API version information.
+    
+    Returns:
+        dict: Version information including API version and other metadata
+    """
+    return {
+        "version": __version__,
+        "api": "Log Analysis Service",
+        "python": sys.version.split()[0],
+    }
+
+
+@app.get(
+    "/logs",
+    response_model=JobLogsResult,
+    tags=["Logs"],
+    summary="Fetch Job Logs",
+    description="Retrieve SLURM job logs from Loki for a specific job ID and cluster",
+    responses={
+        200: {"description": "Successfully retrieved job logs"},
+        500: {"description": "Failed to fetch job logs from Loki"},
+    },
+)
+def logs_for_job(
+    cluster_name: Literal["cw-dfw", "cw-pdx", "aws-iad"],
+    job_id: str,
+) -> JobLogsResult:
+    """Fetch logs for a specific job.
+    
+    Args:
+        cluster_name: The cluster where the job ran (cw-dfw, cw-pdx, or aws-iad)
+        job_id: The SLURM job ID
+        
+    Returns:
+        JobLogsResult: Object containing job_id, cluster_name, and log_lines
+    """
     try:
-        query = f"""{{exporter="OTLP", appName="slurm-app-log", serviceName="{config.CLUSTER_NAME_ID_MAP[cluster_name]}"}}
+        query = f"""{{exporter="OTLP", appName="slurm-app-log", serviceName="{config.cluster_name_id_map[cluster_name]}"}}
                     |= "{job_id}"
                     | json
                     | attributes_job_id="{job_id}"
         """
         job_query = loki_client.fetch_logs(
             query=query,
-            start_time=datetime.now() - timedelta(days=config.MAX_JOB_AGE_DAYS),
+            start_time=datetime.now() - timedelta(days=config.max_job_age_days),
             end_time=datetime.now(),
             max_num_pages=1000,
         )
@@ -113,7 +196,17 @@ def logs_for_job(cluster_name: Literal["cw-dfw", "cw-pdx", "aws-iad"], job_id: s
         raise HTTPException(status_code=500, detail="Failed to fetch job logs")
 
 
-@app.post("/errors/attribution", response_model=ErrorAttribution)
+@app.post(
+    "/errors/attribution",
+    response_model=ErrorAttribution,
+    tags=["Error Analysis"],
+    summary="Get Error Attribution",
+    description="Analyze logs and get error attribution using a previously generated attribution ID",
+    responses={
+        200: {"description": "Successfully analyzed logs and returned attribution"},
+        500: {"description": "Failed to analyze attribution"},
+    },
+)
 def get_errors_attribution_from_attribution_id(
     attribution_request: AttributionRequest, llm: ChatNVIDIA = Depends(get_llm)
 ) -> ErrorAttributionWithJobId:
@@ -139,7 +232,17 @@ def get_errors_attribution_from_attribution_id(
         raise HTTPException(status_code=500, detail="Failed to analyze attribution")
 
 
-@app.post("/errors/attribution_id", response_model=AttributionID)
+@app.post(
+    "/errors/attribution_id",
+    response_model=AttributionID,
+    tags=["Error Analysis"],
+    summary="Generate Attribution ID",
+    description="Generate a unique attribution ID for a job to be used in subsequent analysis",
+    responses={
+        200: {"description": "Successfully generated attribution ID"},
+        400: {"description": "Failed to generate attribution ID"},
+    },
+)
 def get_attribution_id(attribution_request: NewAttributionRequest) -> AttributionID:
     """Generate attribution ID for a job.
 
@@ -158,7 +261,18 @@ def get_attribution_id(attribution_request: NewAttributionRequest) -> Attributio
         raise HTTPException(status_code=400, detail="Failed to generate attribution ID")
 
 
-@app.post("/errors/logs", response_model=AppLogsLen)
+@app.post(
+    "/errors/logs",
+    response_model=AppLogsLen,
+    tags=["Error Analysis"],
+    summary="Submit Logs for Analysis",
+    description="Submit log streams for analysis with an attribution ID",
+    responses={
+        200: {"description": "Successfully processed logs"},
+        400: {"description": "Invalid log stream format"},
+        500: {"description": "Failed to process logs"},
+    },
+)
 def post_logs(logs_request: LogsRequest) -> AppLogsLen:
     """Post logs for analysis.
 
