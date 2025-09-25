@@ -124,7 +124,7 @@ settings = Settings()
 settings = Settings(
     max_job_age_days=14,
     debug=True,
-    nvidia_api_key="nvapi-xxx"
+    nvidia_api_key="nvapi-xxx" #pragma: allowlist secret
 )
 
 # 4. From JSON file

@@ -18,6 +18,7 @@ from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
 try:
     from importlib.metadata import version
+
     __version__ = version("logsage")
 except Exception:
     __version__ = "0.0.1"  # Fallback version
@@ -128,7 +129,7 @@ async def startup_event():
 @app.get("/healthz", tags=["Health"], summary="Health Check", description="Check if the service is running")
 async def healthcheck():
     """Health check endpoint.
-    
+
     Returns:
         dict: Status response with 'OK' if service is healthy
     """
@@ -138,7 +139,7 @@ async def healthcheck():
 @app.get("/version", tags=["System"], summary="Get Version", description="Get the current API version")
 async def get_version():
     """Get API version information.
-    
+
     Returns:
         dict: Version information including API version and other metadata
     """
@@ -165,11 +166,11 @@ def logs_for_job(
     job_id: str,
 ) -> JobLogsResult:
     """Fetch logs for a specific job.
-    
+
     Args:
         cluster_name: The cluster where the job ran (cw-dfw, cw-pdx, or aws-iad)
         job_id: The SLURM job ID
-        
+
     Returns:
         JobLogsResult: Object containing job_id, cluster_name, and log_lines
     """
