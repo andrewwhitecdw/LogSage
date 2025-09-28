@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Simple script to run the LogSage FastAPI server locally.
-"""
+"""Simple script to run the LogSage FastAPI server locally."""
 
 import os
 import sys
@@ -8,6 +7,7 @@ import sys
 # Set debug mode IMMEDIATELY at module level, before any other imports
 if "DEBUG" not in os.environ:
     os.environ["DEBUG"] = "true"
+
 
 def main():
     """Run the FastAPI server."""
@@ -18,12 +18,8 @@ def main():
 
     try:
         import uvicorn
-        uvicorn.run(
-            "logsage.auto_resume_policy.server:app",
-            host="0.0.0.0",
-            port=8000,
-            reload=True
-        )
+
+        uvicorn.run("logsage.auto_resume_policy.server:app", host="0.0.0.0", port=8000, reload=True)
     except KeyboardInterrupt:
         print("\n🛑 Server stopped")
     except ImportError:
@@ -32,6 +28,7 @@ def main():
     except Exception as e:
         print(f"❌ Server failed: {e}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()
