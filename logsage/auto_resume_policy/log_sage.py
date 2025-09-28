@@ -6,13 +6,15 @@
 #  distribution of this software and related documentation without an express
 #  license agreement from NVIDIA CORPORATION is strictly prohibited.
 
+import argparse
 import logging
 import os
 import uuid
+from pathlib import Path
 
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
-from logsage.auto_resume_policy.attribution_classes import (  # .
+from logsage.auto_resume_policy.attribution_classes import (
     AppLogs,
     AppLogsLen,
     AttributionID,
@@ -29,12 +31,14 @@ logger = logging.getLogger(__name__)
 
 # Initialize caches and dictionaries
 cache_dict = LRUCache(1_000_000)
+# TODO: Consider thread safety for global mutable state.
 logs_dict: dict[str, list[str]] = {}
 attributionid_jobid_dict: dict[str, str] = {}
 
 
 # App configuration
 class Config:
+    # TODO: are we using these env variables at all?
     ATTRIBUTION = os.environ.get("LOGSAGE_ATTRIBUTION", "true").lower() == "true"
     VERBOSE = os.environ.get("LOGSAGE_VERBOSE", "true").lower() == "true"
     ERROR_LLM = os.environ.get("LOGSAGE_ERROR_LLM", "true").lower() == "true"
@@ -68,8 +72,7 @@ def get_attribution_from_file(log_path, error_llm, isolation, attribution, verbo
 
     llm = get_llm()
 
-    attribution_output = {}
-    attribution_output["attribution"] = {}
+    attribution_output = {"attribution": {}}
     logger.info("Error extraction started")
 
     with open(log_path, encoding="latin-1") as f:
@@ -124,9 +127,6 @@ def get_attribution_from_directory(directory_path):
     llm = get_llm()
 
     output = {}
-
-    from pathlib import Path
-
     # Get all files matching pattern log_<rank>.txt
     log_files = list(Path(directory_path).glob("log_*.txt"))
     log_lines = []
@@ -134,11 +134,11 @@ def get_attribution_from_directory(directory_path):
         logger.info(f"Processing file: {file_path}")
 
         # Extract rank from filename
-        filename = os.path.basename(file_path)
+        filename = Path(file_path).name
         rank = filename.split("_")[1].split(".")[0]
         try:
             # Read lines and prepend rank
-            with open(file_path) as f:
+            with Path(file_path).open() as f:
                 lines = f.readlines()
 
             updated_lines = [f"{rank}: {line}" for line in lines]
@@ -219,7 +219,6 @@ def get_attribution_from_logs(
         auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
             get_proposed_solution_cat(llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
         )
-
         logger.info(auto_resume_output)
 
         return ErrorAttribution(
@@ -373,9 +372,6 @@ def append_logs(attribution_id: str, app_logs: AppLogs) -> AppLogsLen:
         raise
 
 
-import argparse
-
-
 def main():
     # NVRx params:
     # ATTRIBUTION = False
@@ -404,20 +400,20 @@ def main():
 
 
 if __name__ == "__main__":
-    # main()
-
-    ATTRIBUTION = False
-    VERBOSE = True
-    ERROR_LLM = False
-    ISOLATION = False
-    import time
-
-    s_t = time.time()
-    attribution = get_attribution_from_file(
-        "/Users/helisha/Documents/nvidia_projects/thermal_poc/3B_hybrid_moe_25T_phase1_5725741_date_25-09-18_time_13-55-09.log",
-        ERROR_LLM,
-        ISOLATION,
-        ATTRIBUTION,
-        VERBOSE,
-    )
-    logger.info("TIME: ", time.time() - s_t)
+    main()
+    #
+    # ATTRIBUTION = False
+    # VERBOSE = True
+    # ERROR_LLM = False
+    # ISOLATION = False
+    # import time
+    #
+    # s_t = time.time()
+    # attribution = get_attribution_from_file(
+    #     "/Users/helisha/Documents/nvidia_projects/thermal_poc/3B_hybrid_moe_25T_phase1_5725741_date_25-09-18_time_13-55-09.log",
+    #     ERROR_LLM,
+    #     ISOLATION,
+    #     ATTRIBUTION,
+    #     VERBOSE,
+    # )
+    # logger.info(f"TIME: {time.time() - s_t}")

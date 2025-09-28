@@ -418,7 +418,7 @@ def compress_application_log_2(errors_application_logs_full: list, compress_leng
     filtered_errors = [
         (error, pattern, location)
         for error, pattern, location in filtered_errors_first
-        if similar_with_duplicates(pattern, not_filtered_errors_list) == False
+        if not similar_with_duplicates(pattern, not_filtered_errors_list)
     ]
 
     if len(filtered_errors) == 0:
@@ -546,7 +546,7 @@ def check_errors_after_iterations(errors_application_logs_full: list) -> dict:
     for i in range(len(errors_application_logs_full)):
         if check_if_iteration(errors_application_logs_full[i][0]):
             dict_positions["iteration"] = errors_application_logs_full[i][2]
-        elif any(word in errors_application_logs_full[i][0].lower() for word in ERROR_WORDS) == True:
+        elif any(word in errors_application_logs_full[i][0].lower() for word in ERROR_WORDS):
             if errors_application_logs_full[i][1] not in dict_positions:
                 dict_positions[errors_application_logs_full[i][1]] = errors_application_logs_full[i][2]
     if "iteration" in dict_positions:
@@ -684,7 +684,7 @@ def compress_application_log_ordered_cut(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if (log, template) not in log_set and check_if_iteration(log) == False
+                log for log in logs if (log, template) not in log_set and not check_if_iteration(log)
             ]
 
         log_full = []
@@ -706,7 +706,7 @@ def compress_application_log_ordered_cut(
 
         if started == "JOB STARTED":
             for i in range(len(result_log_0_lines) - 1, -1, -1):  # Iterate from end to start
-                if check_if_iteration(result_log_0_lines[i]):  # No need to compare with `== True`
+                if check_if_iteration(result_log_0_lines[i]):
                     count_iter += 1
                     if count_iter == 5:
                         beginning_i = i  # Store the index
@@ -808,7 +808,7 @@ def compress_application_log_not_ordered_cut(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if (log, template) not in log_set and check_if_iteration(log) == False
+                log for log in logs if (log, template) not in log_set and not check_if_iteration(log)
             ]
 
         log_full = []
@@ -876,7 +876,7 @@ def compress_application_log_ordered_user_rec(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if (log, template) not in log_set and check_if_iteration(log) == False
+                log for log in logs if (log, template) not in log_set and not check_if_iteration(log)
             ]
 
         log_full = []
@@ -898,7 +898,7 @@ def compress_application_log_ordered_user_rec(
 
         if started == "JOB STARTED":
             for i in range(len(result_log_0_lines) - 1, -1, -1):  # Iterate from end to start
-                if check_if_iteration(result_log_0_lines[i]):  # No need to compare with `== True`
+                if check_if_iteration(result_log_0_lines[i]):
                     count_iter += 1
                     if count_iter == 5:
                         beginning_i = i  # Store the index
@@ -1042,10 +1042,7 @@ def return_not_benign(errors: list) -> bool:
     """
     words = BENIGN_WORDS
 
-    if not any(word in errors for word in words):
-        return True
-
-    return False
+    return not any(word in errors for word in words)
 
 
 def node_to_rank(s: str) -> str:
@@ -1076,7 +1073,7 @@ def get_regex_errors(errors_list: list) -> list:
     words = ERROR_WORDS
 
     errors_list_regex = [
-        errors_list[i] for i in range(len(errors_list)) if any(word in errors_list[i].lower() for word in words) == True
+        errors_list[i] for i in range(len(errors_list)) if any(word in errors_list[i].lower() for word in words)
     ]
 
     return errors_list_regex
@@ -1094,7 +1091,7 @@ def get_hardware_regex_errors(errors_list: list) -> list:
     words = HARDWARE_WORDS
 
     errors_list_regex = [
-        errors_list[i] for i in range(len(errors_list)) if any(word in errors_list[i] for word in words) == True
+        errors_list[i] for i in range(len(errors_list)) if any(word in errors_list[i] for word in words)
     ]
 
     return errors_list_regex
@@ -1112,7 +1109,7 @@ def get_not_hardware_regex_errors(errors_list: list) -> list:
     words = NOT_HARDWARE_WORDS
 
     errors_list_regex = [
-        errors_list[i] for i in range(len(errors_list)) if any(word in errors_list[i] for word in words) == True
+        errors_list[i] for i in range(len(errors_list)) if any(word in errors_list[i] for word in words)
     ]
 
     return errors_list_regex
@@ -1172,9 +1169,7 @@ def check_less_three(list_nodes: list) -> bool:
     true_ips = sum(list_ips)
     if true_ips == 2 and len(list_nodes) == 4:
         return True
-    if len(list_nodes) <= 3:
-        return True
-    return False
+    return len(list_nodes) <= 3
 
 
 def return_started_or_not_text(training_started: str) -> str:
