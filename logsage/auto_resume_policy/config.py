@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     )
 
     debug: bool = Field(
-        default=False,
+        default=True,
         description="Enable debug mode",
         env="DEBUG",
     )
