@@ -684,7 +684,7 @@ def compress_application_log_ordered_cut(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if not (log, template) not in log_set and check_if_iteration(log)
+                log for log in logs if (log, template) not in log_set and not check_if_iteration(log)
             ]
 
         log_full = []
@@ -808,7 +808,7 @@ def compress_application_log_not_ordered_cut(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if not (log, template) not in log_set and check_if_iteration(log)
+                log for log in logs if (log, template) not in log_set and not check_if_iteration(log)
             ]
 
         log_full = []
@@ -876,7 +876,7 @@ def compress_application_log_ordered_user_rec(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if not (log, template) not in log_set and check_if_iteration(log)
+                log for log in logs if (log, template) not in log_set and not check_if_iteration(log)
             ]
 
         log_full = []
