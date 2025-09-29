@@ -1,6 +1,9 @@
 # Auto-Resume-Policy
 
-An AI-driven system for extracting errors from GPU job logs, attributing root causes, and recommending auto-resume policies. It reduces downtime and manual intervention for large GPU clusters by analyzing logs, classifying failure modes, and suggesting whether to restart a job, stop it for investigation, and/or cordon problematic nodes.
+An AI-driven system for extracting errors from AI training job logs, attributing root causes,
+and recommending auto-resume policies. It reduces downtime and manual intervention
+for large GPU clusters by analyzing logs, classifying failure, and suggesting whether to restart a job,
+stop it for investigation, and/or temporal isolating faulty GPU nodes.
 
 ## Overview
 
@@ -31,6 +34,8 @@ High-level flow:
 4. The LLM is invoked (with heuristics) to produce error attribution and policy
 5. The client retrieves the final attribution using the `attribution_id`
 
+API flow:
+
 ```
 Client ── create attribution_id ──▶ API (server.py)
         ◀────────── id ───────────
@@ -46,9 +51,9 @@ The service reads configuration from environment variables (via `config.py`). A 
 - `NVIDIA_API_KEY` (required in production): API key for NVIDIA AI Endpoints
 - `LOKI_URL` (optional): Loki base URL, default `https://otys-cs-logs.nvidia.com`
 - `LOKI_AUTH_TOKEN` (optional): Bearer token used by `loki_client.py`
-- `MAX_JOB_AGE_DAYS` (optional): Days to look back for logs; default `7`
+- `LOGSAGE_MAX_JOB_AGE_DAYS` (optional): Days to look back for logs; default `7`
 - `FAST_API_ROOT_PATH` (optional): Root path behind a proxy; default empty
-- `DEBUG` (optional): `true`/`false`; default `true` locally, set `false` in production
+- `LOGSAGE_DEBUG` (optional): `true`/`false`; default `true` locally, set `false` in production
 
 Notes:
 - `Settings` also supports `LOGSAGE_MAX_JOB_AGE_DAYS`, `LOGSAGE_DEBUG`, etc. See `config.py` for details.
@@ -157,6 +162,17 @@ Defined in `attribution_classes.py`:
 
 ## License
 
-Copyright © 2024, NVIDIA CORPORATION. All rights reserved.
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
 
-NVIDIA CORPORATION and its licensors retain all intellectual property and proprietary rights in and to this software, related documentation and any modifications thereto. Any use, reproduction, disclosure or distribution of this software and related documentation without an express license agreement from NVIDIA CORPORATION is strictly prohibited.
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.

@@ -24,7 +24,7 @@ LogSage is an LLM-powered toolkit that analyzes AI training job logs, attributes
 - **Solution**: LogSage uses log parsing + NVIDIA LLMs to extract error patterns, attribute likely causes, and recommend whether to restart or stop, with an explanation.
 - **How it works (high level)**:
   1. Fetch or receive job logs (Loki or client-provided)
-  2. Extract and cluster error lines; remove benign noise
+  2. Extract and cluster error lines; remove noise
   3. Attribute errors with an LLM using structured prompts and heuristics
   4. Recommend restart/stop and, when applicable, suggest temporal isolation of suspect nodes
 - **Benefits**: Faster triage, increased data center availability, reduced GPU downtime, and improved error extraction coverage by leveraging LLMs.
