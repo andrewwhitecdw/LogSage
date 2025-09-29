@@ -24,7 +24,8 @@ classifiers = [
 #     { include = "testrepo2", from = "src", to = "testrepo" }
 # ]
 packages = [
-    { include = "logsage" }
+    { include = "logsage/__init__.py" },
+    { include = "logsage/auto_resume_policy" }
 ]
 
 [tool.poetry.dependencies]
