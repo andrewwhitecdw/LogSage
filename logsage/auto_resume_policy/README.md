@@ -17,7 +17,7 @@ Auto-Resume-Policy analyzes SLURM job logs using classical parsing and NVIDIA LL
 Main modules:
 - `error_extraction.py`: Extracts application errors and key traces
 - `error_attribution.py`: Assigns error categories and recommends actions
-- `log_sage.py`: Glue utilities for e2e process
+- `log_sage.py`: logsage pipeline process
 - `loki_client.py`: Loki client to fetch logs by job and cluster
 - `server.py`: FastAPI service exposing the analysis as HTTP endpoints
 - `config.py`: Strongly-typed settings via environment variables
