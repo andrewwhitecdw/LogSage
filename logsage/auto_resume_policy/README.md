@@ -126,7 +126,6 @@ POST `/errors/attribution`
 ### Authentication & Security
 
 - No authentication is currently enforced by the service
-- In production, set `DEBUG=false` and ensure `NVIDIA_API_KEY` are configured
 - Consider adding an API key gateway or proxy before exposing publicly
 
 ## Notes on Models

@@ -97,10 +97,6 @@ Configuration is managed via `logsage/auto_resume_policy/config.py` (Pydantic se
 - `FAST_API_ROOT_PATH` (optional): Root path when running behind a proxy
 - `DEBUG` (optional): `true`/`false` (default `true` locally; set `false` in prod)
 
-Notes:
-- In production (`DEBUG=false`), the service validates that `NVIDIA_API_KEY` is set.
-- `LOGSAGE_`-prefixed environment variables are also supported (see `config.py`).
-
 ## Testing
 
 Run the test suite:
