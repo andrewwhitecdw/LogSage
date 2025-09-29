@@ -137,6 +137,7 @@ async def get_version():
         "python": sys.version.split()[0],
     }
 
+
 @app.post(
     "/errors/attribution",
     response_model=ErrorAttribution,
