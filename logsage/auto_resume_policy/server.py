@@ -57,12 +57,12 @@ app = FastAPI(
     description="""
     ## Overview
     Service for extracting meaningful findings from SLURM job logs via LLM prompting.
-    
+
     ## Features
     - Fetch job logs from Loki
     - Generate error attributions using NVIDIA AI
     - Process and analyze log streams
-    
+
     ## Authentication
     Currently no authentication required (TODO: Add API key authentication)
     """,
