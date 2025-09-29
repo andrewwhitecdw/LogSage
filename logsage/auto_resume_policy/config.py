@@ -23,27 +23,6 @@ class Settings(BaseSettings):
         env_prefix="LOGSAGE_",  # Optional: add prefix to all env vars
     )
 
-    # Configuration fields
-    max_job_age_days: int = Field(
-        default=7,
-        ge=1,
-        le=30,
-        description="Maximum age of jobs to fetch (in days)",
-        env="MAX_JOB_AGE_DAYS",  # Override prefix for this field
-    )
-
-    loki_auth_token: str = Field(
-        default="",
-        description="Authentication token for Loki",
-        env="LOKI_AUTH_TOKEN",
-    )
-
-    loki_url: str = Field(
-        default="https://otys-cs-logs.nvidia.com",
-        description="Loki server URL",
-        env="LOKI_URL",
-    )
-
     fast_api_root_path: str = Field(
         default="",
         description="Root path for FastAPI application",
@@ -82,14 +61,6 @@ class Settings(BaseSettings):
             print(f"Warning: NVIDIA_API_KEY format might be incorrect: {v[:10]}...")
         return v
 
-    @field_validator("loki_url")
-    @classmethod
-    def validate_url(cls, v: str) -> str:
-        """Ensure URL has proper format."""
-        if v and not v.startswith(("http://", "https://")):
-            raise ValueError("Loki URL must start with http:// or https://")
-        return v.rstrip("/")  # Remove trailing slash
-
     # Helper methods
     def get_cluster_id(self, cluster_name: str) -> str | None:
         """Get cluster ID from name."""
@@ -103,8 +74,6 @@ class Settings(BaseSettings):
         """Validate that required auth tokens are present."""
         if not self.nvidia_api_key:
             raise ValueError("NVIDIA_API_KEY is required")
-        if not self.loki_auth_token:
-            raise ValueError("LOKI_AUTH_TOKEN is required")
 
 
 # Usage examples in comments:

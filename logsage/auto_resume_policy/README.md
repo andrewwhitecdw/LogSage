@@ -18,7 +18,6 @@ Main modules:
 - `error_extraction.py`: Extracts application errors and key traces
 - `error_attribution.py`: Assigns error categories and recommends actions
 - `log_sage.py`: logsage pipeline process
-- `loki_client.py`: Loki client to fetch logs by job and cluster
 - `server.py`: FastAPI service exposing the analysis as HTTP endpoints
 - `config.py`: Strongly-typed settings via environment variables
 - `attribution_classes.py`: Pydantic models for requests/responses
@@ -29,7 +28,7 @@ Main modules:
 High-level flow:
 
 1. A client calls the API to create an `attribution_id` for a job
-2. Logs for that job are fetched from Loki or pushed to the API
+2. Logs for that job are pushed to the API
 3. The service parses and aggregates log lines per `attribution_id`
 4. The LLM is invoked (with heuristics) to produce error attribution and policy
 5. The client retrieves the final attribution using the `attribution_id`
@@ -49,15 +48,12 @@ Client ── request attribution ───▶ API ▷ LLM (ChatNVIDIA) ▷ resu
 The service reads configuration from environment variables (via `config.py`). A `LOGSAGE_` prefix is used by default, but some fields override the prefix for convenience.
 
 - `NVIDIA_API_KEY` (required in production): API key for NVIDIA AI Endpoints
-- `LOKI_URL` (optional): Loki base URL, default `https://otys-cs-logs.nvidia.com`
-- `LOKI_AUTH_TOKEN` (optional): Bearer token used by `loki_client.py`
-- `LOGSAGE_MAX_JOB_AGE_DAYS` (optional): Days to look back for logs; default `7`
 - `FAST_API_ROOT_PATH` (optional): Root path behind a proxy; default empty
 - `LOGSAGE_DEBUG` (optional): `true`/`false`; default `true` locally, set `false` in production
 
 Notes:
-- `Settings` also supports `LOGSAGE_MAX_JOB_AGE_DAYS`, `LOGSAGE_DEBUG`, etc. See `config.py` for details.
-- In production (`DEBUG=false`), the service validates that `NVIDIA_API_KEY` and `LOKI_AUTH_TOKEN` are present.
+- `Settings` also supports `LOGSAGE_DEBUG`, etc. See `config.py` for details.
+- In production (`DEBUG=false`), the service validates that `NVIDIA_API_KEY` are present.
 
 ## Run
 
@@ -87,18 +83,6 @@ GET `/healthz`
 
 GET `/version`
 - Returns basic version info: `{ version, api, python }`
-
-### Logs
-
-GET `/logs`
-- Purpose: Fetch SLURM job logs from Loki
-- Query params:
-  - `cluster_name`: one of `cw-dfw`, `cw-pdx`, `aws-iad`
-  - `job_id`: string (SLURM job ID)
-- Response (`JobLogsResult`):
-  - `job_id`: int (server coerces from string)
-  - `cluster_name`: string
-  - `log_lines`: list[str] (flattened `body` lines from Loki)
 
 ### Error Analysis
 

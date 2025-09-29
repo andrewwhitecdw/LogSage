@@ -23,7 +23,7 @@ LogSage is an LLM-powered toolkit that analyzes AI training job logs, attributes
 - **Problem**: Training jobs fail for many reasons (hardware, networking, configuration, data). Manual root-cause analysis is slow and wastes GPU hours.
 - **Solution**: LogSage uses log parsing + NVIDIA LLMs to extract error patterns, attribute likely causes, and recommend whether to restart or stop, with an explanation.
 - **How it works (high level)**:
-  1. Fetch or receive job logs (Loki or client-provided)
+  1. Receive job logs (client-provided)
   2. Extract and cluster error lines; remove noise
   3. Attribute errors with an LLM using structured prompts and heuristics
   4. Recommend restart/stop and, when applicable, suggest temporal isolation of suspect nodes
@@ -84,7 +84,6 @@ python -m logsage.auto_resume_policy.run_server
 Key endpoints (full specs in module README and Swagger):
 - `GET /healthz`: liveness check
 - `GET /version`: version info
-- `GET /logs?cluster_name=...&job_id=...`: fetch job logs from Loki
 - `POST /errors/attribution_id`: create an attribution ID for a job
 - `POST /errors/logs`: submit logs under the attribution ID
 - `POST /errors/attribution`: run attribution and get recommendation
@@ -95,9 +94,6 @@ For request/response schemas and cURL examples, see [`logsage/auto_resume_policy
 
 Configuration is managed via `logsage/auto_resume_policy/config.py` (Pydantic settings). Key variables:
 - `NVIDIA_API_KEY` (required in production): API key for NVIDIA AI Endpoints (required for LLM calls)
-- `LOKI_URL` (optional): Loki base URL (default `https://otys-cs-logs.nvidia.com`)
-- `LOKI_AUTH_TOKEN` (optional): Auth token for Loki queries (required in production)
-- `MAX_JOB_AGE_DAYS` (optional): Days to look back for logs (default `7`)
 - `FAST_API_ROOT_PATH` (optional): Root path when running behind a proxy
 - `DEBUG` (optional): `true`/`false` (default `true` locally; set `false` in prod)
 
@@ -119,7 +115,7 @@ Coverage reports are configured in `pyproject.toml`.
 
 - Add API authentication and rate limiting
 - Streamed/async log ingestion paths
-- More robust Loki query presets and cluster auto-discovery
+- Integration with log collector like loki
 - Expanded attribution categories and guardrails
 - Improve test coverage and add end-to-end examples
 

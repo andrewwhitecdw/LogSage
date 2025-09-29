@@ -71,7 +71,7 @@ This document provides a comprehensive summary of the test coverage created for 
 
 ## Key Testing Patterns Used
 
-1. **Mocking**: Extensive use of mocks for external dependencies (LLM, Loki, file I/O)
+1. **Mocking**: Extensive use of mocks for external dependencies (LLM, file I/O)
 2. **Fixtures**: Pytest fixtures for common test data and setup
 3. **Parametrization**: Where applicable for testing multiple scenarios
 4. **Edge Case Testing**: Empty inputs, malformed data, large files
@@ -83,8 +83,7 @@ This document provides a comprehensive summary of the test coverage created for 
 1. **Performance Testing**: Add benchmarks for large log processing
 2. **Load Testing**: Test server endpoints under load
 3. **Property-Based Testing**: Use hypothesis for fuzzing utilities
-4. **Integration Tests**: End-to-end tests with real Loki instance
-5. **Mutation Testing**: Ensure test quality with mutation testing tools
+4. **Mutation Testing**: Ensure test quality with mutation testing tools
 
 ## Maintenance Notes
 

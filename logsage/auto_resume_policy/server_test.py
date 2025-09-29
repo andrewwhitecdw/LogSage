@@ -16,9 +16,6 @@ from langchain_nvidia_ai_endpoints import ChatNVIDIA
 from log_sage import get_attribution_from_logs
 
 # app configuration
-MAX_JOB_AGE_DAYS = int(os.environ.get("MAX_JOB_AGE_DAYS", "7"))
-LOKI_AUTH_TOKEN = os.environ.get("LOKI_AUTH_TOKEN", "")
-LOKI_URL = os.environ.get("LOKI_URL", "https://otys-cs-logs.nvidia.com")
 FAST_API_ROOT_PATH = os.environ.get("FAST_API_ROOT_PATH", "")
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 
