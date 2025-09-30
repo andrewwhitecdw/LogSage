@@ -9,9 +9,7 @@
 import json
 import logging
 import sys
-from datetime import datetime, timedelta
 from functools import lru_cache
-from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
@@ -30,7 +28,6 @@ from logsage.auto_resume_policy.attribution_classes import (
     AttributionRequest,
     ErrorAttribution,
     ErrorAttributionWithJobId,
-    JobLogsResult,
     LogsRequest,
     NewAttributionRequest,
 )
@@ -41,7 +38,6 @@ from logsage.auto_resume_policy.log_sage import (
     generate_attribution_id,
     get_attribution_from_attribution_id,
 )
-from logsage.auto_resume_policy.loki_client import LokiLogFetcher
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -56,15 +52,11 @@ app = FastAPI(
     version=__version__,
     description="""
     ## Overview
-    Service for extracting meaningful findings from SLURM job logs via LLM prompting.
-    
+    Service for extracting meaningful findings from AI training job logs via LLM prompting.
+
     ## Features
-    - Fetch job logs from Loki
-    - Generate error attributions using NVIDIA AI
+    - Generate error attributions using NVIDIA NIM
     - Process and analyze log streams
-    
-    ## Authentication
-    Currently no authentication required (TODO: Add API key authentication)
     """,
     summary="Service which extracts meaningful findings from SLURM job logs via LLM prompting.",
     contact={
@@ -96,9 +88,6 @@ app = FastAPI(
     ],
 )
 
-# Setup Loki client
-loki_client = LokiLogFetcher(loki_url=config.loki_url, auth_token=config.loki_auth_token)
-
 
 @lru_cache
 def get_llm():
@@ -111,7 +100,6 @@ async def startup_event():
     """Validate configuration on startup."""
     logger.info(f"Starting Log Analysis Service v{__version__}")
     logger.info(f"Debug mode: {config.debug}")
-    logger.info(f"Max job age: {config.max_job_age_days} days")
 
     # Validate required configuration
     if config.is_production():
@@ -121,9 +109,6 @@ async def startup_event():
         except ValueError as e:
             logger.error(f"Configuration error: {e}")
             raise
-
-    # Test Loki connection
-    logger.info(f"Loki URL: {config.loki_url}")
 
 
 @app.get("/healthz", tags=["Health"], summary="Health Check", description="Check if the service is running")
@@ -148,53 +133,6 @@ async def get_version():
         "api": "Log Analysis Service",
         "python": sys.version.split()[0],
     }
-
-
-@app.get(
-    "/logs",
-    response_model=JobLogsResult,
-    tags=["Logs"],
-    summary="Fetch Job Logs",
-    description="Retrieve SLURM job logs from Loki for a specific job ID and cluster",
-    responses={
-        200: {"description": "Successfully retrieved job logs"},
-        500: {"description": "Failed to fetch job logs from Loki"},
-    },
-)
-def logs_for_job(
-    cluster_name: Literal["cw-dfw", "cw-pdx", "aws-iad"],
-    job_id: str,
-) -> JobLogsResult:
-    """Fetch logs for a specific job.
-
-    Args:
-        cluster_name: The cluster where the job ran (cw-dfw, cw-pdx, or aws-iad)
-        job_id: The SLURM job ID
-
-    Returns:
-        JobLogsResult: Object containing job_id, cluster_name, and log_lines
-    """
-    try:
-        query = f"""{{exporter="OTLP", appName="slurm-app-log", serviceName="{config.cluster_name_id_map[cluster_name]}"}}
-                    |= "{job_id}"
-                    | json
-                    | attributes_job_id="{job_id}"
-        """
-        job_query = loki_client.fetch_logs(
-            query=query,
-            start_time=datetime.now() - timedelta(days=config.max_job_age_days),
-            end_time=datetime.now(),
-            max_num_pages=1000,
-        )
-
-        return JobLogsResult(
-            job_id=job_id,
-            cluster_name=cluster_name,
-            log_lines=job_query.log_lines,
-        )
-    except Exception as e:
-        logger.error(f"Error fetching logs for job {job_id}: {e!s}")
-        raise HTTPException(status_code=500, detail="Failed to fetch job logs")
 
 
 @app.post(

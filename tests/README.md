@@ -9,7 +9,6 @@ The test suite provides extensive coverage for all major components of the auto_
 - **Attribution Classes**: Data models and cache implementations
 - **Main Module**: CLI interface and log analysis functions
 - **Server Module**: FastAPI endpoints and API functionality
-- **Loki Client**: Log fetching from Loki
 - **Utils Module**: Utility functions for text processing, similarity, and compression
 - **Log Sage**: Attribution generation and caching
 - **Error Extraction**: Error pattern detection and extraction
