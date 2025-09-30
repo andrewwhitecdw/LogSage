@@ -119,7 +119,7 @@ POST `/errors/attribution`
 ### Typical Workflow
 
 1. Create an attribution ID for your job: `POST /errors/attribution_id`
-2. Ingest logs for that ID via `POST /errors/logs` (or fetch using `GET /logs` and then POST them)
+2. Ingest logs for that ID via `POST /errors/logs`
 3. Request analysis: `POST /errors/attribution`
 4. Inspect `auto_resume`, `attribution`, and error lists to decide next actions
 
