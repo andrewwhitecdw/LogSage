@@ -21,7 +21,7 @@ LogSage is an LLM-powered toolkit that analyzes AI training job logs, attributes
 ## Description
 
 - **Problem**: Training jobs fail for many reasons (hardware, networking, configuration, data). Manual root-cause analysis is slow and wastes GPU hours.
-- **Solution**: LogSage uses log parsing + NVIDIA LLMs to extract error patterns, attribute likely causes, and recommend whether to restart or stop, with an explanation.
+- **Solution**: LogSage uses log parsing + NVIDIA NIM to extract error patterns, attribute likely causes, and recommend whether to restart or stop, with an explanation.
 - **How it works (high level)**:
   1. Receive job logs (client-provided)
   2. Extract and cluster error lines; remove noise
@@ -67,13 +67,6 @@ Open the docs:
   - CLI utilities to analyze local log files
   - Recommendations engine that suggests job auto-resume policies: 'STOP', 'RESTART', 'TEMPORAL-ISOLATION+RESTART'
   - Detailed API and usage docs: see [`logsage/auto_resume_policy/README.md`](logsage/auto_resume_policy/README.md)
-
-- `logsage/fetcher/`
-  - Consumes Heimdall job notifications related to auto-resume and enriches job metadata from Heimdall job-manager
-  - Computes true positives (TP) and false positives (FP) for the STOP policy and calculates GPU-hours saved 
-  - Uploads results to Elasticsearch
-  - Deployment artifacts (Dockerfile, K8s Job/CronJob manifests)
-  - Details: see [`logsage/fetcher/README.md`](logsage/fetcher/README.md)
 
 ## Running the API
 

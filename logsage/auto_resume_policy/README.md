@@ -1,9 +1,9 @@
 # Auto-Resume-Policy
 
-An AI-driven system for extracting errors from AI training job logs, attributing root causes,
-and recommending auto-resume policies. It reduces downtime and manual intervention
-for large GPU clusters by analyzing logs, classifying failure, and suggesting whether to restart a job,
-stop it for investigation, and/or temporal isolating faulty GPU nodes.
+Auto resume policy is a system that extracts errors from AI training job logs, attributes root causes,
+and recommends recovery actions. It reduces downtime and manual intervention for large GPU clusters by analyzing logs,
+classifying failures, and suggesting whether to restart a job, stop it for investigation,
+or temporarily isolate faulty GPU nodes.
 
 ## Overview
 

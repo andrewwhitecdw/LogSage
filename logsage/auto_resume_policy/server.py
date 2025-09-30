@@ -52,14 +52,11 @@ app = FastAPI(
     version=__version__,
     description="""
     ## Overview
-    Service for extracting meaningful findings from SLURM job logs via LLM prompting.
+    Service for extracting meaningful findings from AI training job logs via LLM prompting.
 
     ## Features
     - Generate error attributions using NVIDIA NIM
     - Process and analyze log streams
-
-    ## Authentication
-    Currently no authentication required (TODO: Add API key authentication)
     """,
     summary="Service which extracts meaningful findings from SLURM job logs via LLM prompting.",
     contact={
