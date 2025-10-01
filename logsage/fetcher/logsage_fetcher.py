@@ -15,14 +15,14 @@ from es_client import index_data_to_es
 
 
 # Set the API endpoint
-# url_nf = "http://localhost:8082/notifications"
-url_nf = "http://warthog-notifications:8080/notifications"
+url_nf = "http://localhost:8082/notifications"
+# url_nf = "http://warthog-notifications:8080/notifications"
 
 
 # Function to query the API and extract the fields
 def get_job_info(job_id, job_attempt):
-    # url = f"http://localhost:8081/job_status/{job_id}?job_attempt_index={job_attempt}"
-    url = f"http://job-manager:8080/job_status/{job_id}?job_attempt_index={job_attempt}"
+    url = f"http://localhost:8081/job_status/{job_id}?job_attempt_index={job_attempt}"
+    # url = f"http://job-manager:8080/job_status/{job_id}?job_attempt_index={job_attempt}"
     try:
         response = requests.get(url)
         response.raise_for_status()
@@ -284,12 +284,17 @@ def main():
     end_time = midnight
     fetch_data(start_time, end_time, upload=True)
 
+def index_data_test():
+    df_output = pd.read_csv("logsage_output.csv")
+    index_data_to_es(df_output.to_dict(orient="records"))
+    print("done!")
 
-def test_fetch_data():
-    start_time = datetime(2025, 8, 11, 0, 0)
-    end_time = datetime(2025, 8, 12, 12, 0)
+
+def fetch_data_test():
+    start_time = datetime(2025, 8, 15, 0, 0)
+    end_time = datetime(2025, 8, 25, 12, 0)
     fetch_data(start_time, end_time, upload=False)
 
 
 if __name__ == "__main__":
-    main()
+    index_data_test()
