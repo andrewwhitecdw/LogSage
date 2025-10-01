@@ -284,6 +284,7 @@ def main():
     end_time = midnight
     fetch_data(start_time, end_time, upload=True)
 
+
 def index_data_test():
     df_output = pd.read_csv("logsage_output.csv")
     index_data_to_es(df_output.to_dict(orient="records"))

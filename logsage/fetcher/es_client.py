@@ -64,7 +64,7 @@ def _post_single_record(record):
     """Process a single record and return success status."""
     thread_name = threading.current_thread().name
     data = record_to_dict(record)
-    record_id = data['_id']
+    record_id = data["_id"]
 
     print(f"[{thread_name}] Started processing record {record_id}")
     start_time = datetime.utcnow()
@@ -122,7 +122,7 @@ def index_data_to_es(records, max_workers=10):
 
     print("--------------------------------")
     print(f"Uploaded {count} records successfully, with {errors} errors")
-    print(f"Total time: {total_duration:.2f}s ({total_duration/num_records:.2f}s per record average)")
+    print(f"Total time: {total_duration:.2f}s ({total_duration / num_records:.2f}s per record average)")
 
 
 def upload_data_from_df(df):
