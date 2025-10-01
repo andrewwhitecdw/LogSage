@@ -1,7 +1,7 @@
 [tool.poetry]
 name = "logsage"
 description = "LLM-based library for AI training job failure attribution and recommending auto-resume policy"
-version = "0.0.2"
+version = "0.0.3"
 readme = "README.md"
 authors = ["Haim Elisha <helisha@nvidia.com>"]
 classifiers = [
