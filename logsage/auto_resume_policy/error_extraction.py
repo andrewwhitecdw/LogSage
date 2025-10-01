@@ -635,11 +635,9 @@ def return_application_errors(
     # Analyze the logs based slurm logs
     unified_errors_list_temp = []
     for error in unified_errors_list:
-        if "slurmstepd" in error[0]:
-            if "CANCELLED AT" in error[0] and "DUE TO NODE FAILURE" not in error[0]:
-                if len(slurmstepd_errors) > 0:
-                    continue
-                break
+        if 'slurmstepd' in error[0]:
+            if 'CANCELLED AT' in error[0] and 'DUE TO NODE FAILURE' not in error[0]:
+                continue
             unified_errors_list_temp.append(error)
         unified_errors_list_temp.append(error)
     unified_errors_list = unified_errors_list_temp
