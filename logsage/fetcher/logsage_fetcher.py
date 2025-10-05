@@ -1,4 +1,5 @@
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -18,53 +19,264 @@ from es_client import index_data_to_es
 url_nf = "http://localhost:8082/notifications"
 # url_nf = "http://warthog-notifications:8080/notifications"
 
+# API query limits
+NOTIFICATIONS_LIMIT = 1000
+WINDOW_SIZE_HOURS = 1
 
-# Function to query the API and extract the fields
+# Recommendation mapping
+RECOMMENDATION_MAPPING = {
+    "RESTART IMMEDIATE": "RESTART",
+    "STOP - DONT RESTART IMMEDIATE": "STOP",
+    "Errors not found": "ERRORS NOT FOUND",
+    "Shuffling ambiguous nodes:": "TEMPORAL ISOLATION",
+}
+
+# Column rename mapping for process_notifications_df
+COLUMN_RENAME_MAPPING = {
+    "LogSage recommendation": "logsage_recommendation",
+    "prev_LogSage recommendation": "prev_job_logsage_recommendation",
+    "LogSage explanation": "logsage_text",
+    "prev_LogSage explanation": "prev_job_logsage_text",
+    "start_time": "slurm_start_time",
+    "end_time": "slurm_end_time"
+}
+
+# Columns to select for TP/FP analysis
+TP_FP_COLUMNS = [
+    "job_id",
+    "job_attempt_index",
+    "job_name",
+    "cluster",
+    "num_checkpoints",
+    "prev_job_logsage_recommendation",
+    "logsage_recommendation",
+    "prev_job_logsage_text",
+    "logsage_text",
+    "slurm_start_time",
+    "slurm_end_time",
+    "total_gpu_count",
+]
+
+
 def get_job_info(job_id, job_attempt):
+    """Query the job status API and extract job information.
+
+    Args:
+        job_id: The job ID to query
+        job_attempt: The job attempt index
+
+    Returns:
+        pd.Series: Series containing job information
+
+    Raises:
+        requests.HTTPError: If the API returns an error status code
+        requests.RequestException: If there's a connection error
+        ValueError: If the API response is not valid JSON
+    """
     url = f"http://localhost:8081/job_status/{job_id}?job_attempt_index={job_attempt}"
     # url = f"http://job-manager:8080/job_status/{job_id}?job_attempt_index={job_attempt}"
+
+    response = requests.get(url)
+    response.raise_for_status()
+    data = response.json()
+
+    job_name = data.get("job_name", None)
+    cluster = data.get("cluster", None)
+    checkpoints = data.get("checkpoints", [])
+    allocated_nodes = data.get("allocated_node_list", [])
+    start_time = data.get("start_time", None)
+    end_time = data.get("end_time", None)
+    total_gpu_count = data.get("total_gpu_count", 0)
+
+    return pd.Series(
+        {
+            "job_id": job_id,
+            "job_attempt_index": job_attempt,
+            "job_name": job_name,
+            "cluster": cluster,
+            "num_checkpoints": len(checkpoints) if isinstance(checkpoints, list) else 0,
+            "allocated_nodes": ",".join(allocated_nodes),
+            "start_time": start_time,
+            "end_time": end_time,
+            "total_gpu_count": total_gpu_count,
+        }
+    )
+
+
+def fetch_job_info_parallel(df, max_workers=10):
+    """Fetch job info for all jobs in the DataFrame using parallel execution.
+
+    Args:
+        df (pd.DataFrame): DataFrame with 'jobid' and 'job_attempt' columns
+        max_workers (int): Number of parallel workers (default: 10)
+
+    Returns:
+        pd.DataFrame: DataFrame with job info for each job
+
+    Raises:
+        RuntimeError: If any job info fetch fails. Execution stops on first failure.
+                     All pending requests are cancelled.
+    """
+    num_jobs = len(df)
+    print(f"Fetching info for {num_jobs} jobs with {max_workers} workers")
+
+    # Prepare list to store results
+    results = []
+
+    # Use ThreadPoolExecutor for parallel job info retrieval
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        # Submit all jobs for processing
+        future_to_row = {
+            executor.submit(get_job_info, row["jobid"], row["job_attempt"]): idx
+            for idx, row in df.iterrows()
+        }
+
+        # Process completed futures
+        for future in as_completed(future_to_row):
+            row_idx = future_to_row[future]
+            try:
+                result = future.result()
+                results.append((row_idx, result))
+            except Exception as e:
+                job_info = df.iloc[row_idx]
+                error_msg = (
+                    f"\nFailed to fetch job info for job {job_info['jobid']} "
+                    f"(attempt {job_info['job_attempt']}) at index {row_idx}.\n"
+                    f"Error: {type(e).__name__}: {e}\n"
+                )
+                print(f"\n{'='*60}")
+                print("ERROR: Job Info Fetch Failed")
+                print('='*60)
+                print(error_msg)
+
+                # Cancel any pending futures
+                for pending_future in future_to_row:
+                    if not pending_future.done():
+                        pending_future.cancel()
+
+                # Re-raise the exception to stop execution
+                raise RuntimeError(error_msg) from e
+
+    # Sort results by original index to maintain order
+    results.sort(key=lambda x: x[0])
+
+    # Extract just the Series objects
+    df_results = pd.DataFrame([result[1] for result in results])
+
+    return df_results
+
+
+def process_notification_items(notifications):
+    """Process notification items and extract LogSage output.
+
+    Args:
+        notifications (dict): The notifications response from the API
+
+    Returns:
+        tuple: Four lists (jobids, policies, explanations, attempts)
+    """
+    list_jobid, list_policy, list_explanation, list_attempt = [], [], [], []
+
+    for item in notifications["items"]:
+        if (
+            "STOP -" in item["message"]
+            or "RESTART IMMEDIATE" in item["message"]
+            or "Shuffling" in item["message"]
+            or "Errors not found" in item["message"]
+        ):
+            print("job_id: ", item["job_id"])
+
+            result = ""
+            # Extract everything after "Logsage output:"
+            match = re.search(r"Logsage output:\s*(.*)", item["message"], re.DOTALL)
+
+            if match:
+                result = match.group(1)
+                # print("result: ", result.strip())
+            else:
+                print("No match found.")
+
+            list_jobid.append(item["job_id"])
+            list_policy.append(result.split("\n")[0])
+            list_explanation.append(result.split("\n")[1])
+            list_attempt.append(item["template_data"]["job_attempt_index"])
+
+    return list_jobid, list_policy, list_explanation, list_attempt
+
+
+def fetch_notifications_for_window(created_after, created_before, limit=NOTIFICATIONS_LIMIT):
+    """Fetch notifications for a specific time window.
+
+    Args:
+        created_after (str): Start time in ISO format with Z suffix
+        created_before (str): End time in ISO format with Z suffix
+        limit (int): Maximum number of notifications to fetch
+
+    Returns:
+        dict: Notifications response from API, or None if request failed
+    """
+    print("fetching from", created_after, "to", created_before)
+
+    # Query parameters for time window
+    params = {"created_after": created_after, "created_before": created_before, "limit": limit}
+
     try:
-        response = requests.get(url)
+        response = requests.get(url_nf, params=params)
         response.raise_for_status()
-        data = response.json()
 
-        job_name = data.get("job_name", None)
-        cluster = data.get("cluster", None)
-        checkpoints = data.get("checkpoints", [])
-        allocated_nodes = data.get("allocated_node_list", [])
-        start_time = data.get("start_time", None)
-        end_time = data.get("end_time", None)
-        total_gpu_count = data.get("total_gpu_count", 0)
+        notifications = response.json()
 
-        return pd.Series(
-            {
-                "job_id": job_id,
-                "job_attempt_index": job_attempt,
-                "job_name": job_name,
-                "cluster": cluster,
-                "num_checkpoints": len(checkpoints) if isinstance(checkpoints, list) else 0,
-                "allocated_nodes": ",".join(allocated_nodes),
-                "start_time": start_time,
-                "end_time": end_time,
-                "total_gpu_count": total_gpu_count,
-            }
-        )
+        if len(notifications["items"]) == limit:
+            print("Limit exceeded")
 
-    except requests.RequestException:
-        # Handle errors or timeouts
-        return pd.Series(
-            {
-                "job_id": None,
-                "job_attempt_index": None,
-                "job_name": None,
-                "cluster": None,
-                "num_checkpoints": 0,
-                "allocated_nodes": None,
-                "start_time": "",
-                "end_time": "",
-                "total_gpu_count": 0,
-            }
-        )
+        n_notifications = len(notifications["items"])
+        print("fetched:", n_notifications, "notifications")
+
+        return notifications
+
+    except requests.exceptions.RequestException as e:
+        print(f"Request failed for window {created_after} to {created_before}: {e}")
+        return None
+
+
+def collect_notifications_data(start_time, end_time, window_hours=WINDOW_SIZE_HOURS, limit=NOTIFICATIONS_LIMIT):
+    """Collect notification data across multiple time windows.
+
+    Args:
+        start_time (datetime): Start time for fetching notifications
+        end_time (datetime): End time for fetching notifications
+        window_hours (int): Size of each time window in hours
+        limit (int): Maximum notifications per window
+
+    Returns:
+        tuple: Four lists (jobids, policies, explanations, attempts)
+    """
+    delta = timedelta(hours=window_hours)
+    current_time = start_time
+
+    # Initialize lists to collect data from all time windows
+    list_jobid, list_policy, list_explanation, list_attempt = [], [], [], []
+
+    while current_time < end_time:
+        created_after = current_time.isoformat() + "Z"
+        created_before = (current_time + delta).isoformat() + "Z"
+
+        # Fetch notifications for this window
+        notifications = fetch_notifications_for_window(created_after, created_before, limit)
+
+        if notifications:
+            # Process notification items
+            jobids, policies, explanations, attempts = process_notification_items(notifications)
+
+            # Extend the main lists
+            list_jobid.extend(jobids)
+            list_policy.extend(policies)
+            list_explanation.extend(explanations)
+            list_attempt.extend(attempts)
+
+        current_time += delta
+
+    return list_jobid, list_policy, list_explanation, list_attempt
 
 
 def fetch_notifications(start_time, end_time):
@@ -77,95 +289,27 @@ def fetch_notifications(start_time, end_time):
     Returns:
         pd.DataFrame: DataFrame with notification data including job info
     """
-    delta = timedelta(hours=1)
-    current_time = start_time
-    count = 0
-
-    list_jobid = []
-    list_policy = []
-    list_explanation = []
-    list_attempt = []
-
-    LIMIT = 1000
-    count = 0
-
-    while current_time < end_time:
-        created_after = current_time.isoformat() + "Z"
-        created_before = (current_time + delta).isoformat() + "Z"
-        print("fetching from", created_after, "to", created_before)
-
-        # Query parameters for 1-hour window
-        params = {"created_after": created_after, "created_before": created_before, "limit": LIMIT}
-
-        try:
-            response = requests.get(url_nf, params=params)
-            response.raise_for_status()
-
-            notifications = response.json()
-
-            if len(notifications["items"]) == LIMIT:
-                print("Limit exceeded")
-
-            n_notifications = len(notifications["items"])
-            print("fetched:", n_notifications, "notifications")
-
-            for item in notifications["items"]:
-                if (
-                    "STOP -" in item["message"]
-                    or "RESTART IMMEDIATE" in item["message"]
-                    or "Shuffling" in item["message"]
-                    or "Errors not found" in item["message"]
-                ):
-                    print("job_id: ", item["job_id"])
-
-                    result = ""
-                    # Extract everything after "Logsage output:"
-                    match = re.search(r"Logsage output:\s*(.*)", item["message"], re.DOTALL)
-
-                    if match:
-                        result = match.group(1)
-                        # print("result: ", result.strip())
-                    else:
-                        print("No match found.")
-
-                    list_jobid.append(item["job_id"])
-                    list_policy.append(result.split("\n")[0])
-                    list_explanation.append(result.split("\n")[1])
-                    list_attempt.append(item["template_data"]["job_attempt_index"])
-
-            # print(f"\nTime window {created_after} to {created_before}: Retrieved {len(notifications)} notifications")
-
-        except requests.exceptions.RequestException as e:
-            print(f"Request failed for window {created_after} to {created_before}: {e}")
-
-        current_time += delta
+    # Collect notification data across all time windows
+    jobids, policies, explanations, attempts = collect_notifications_data(start_time, end_time)
 
     # Create the DataFrame
-    df = pd.DataFrame(
-        {
-            "jobid": list_jobid,
-            "job_attempt": list_attempt,
-            "LogSage recommendation": list_policy,
-            "LogSage explanation": list_explanation,
-        }
-    )
+    df = pd.DataFrame({
+        "jobid": jobids,
+        "job_attempt": attempts,
+        "LogSage recommendation": policies,
+        "LogSage explanation": explanations,
+    })
 
-    recommendation_mapping = {
-        "RESTART IMMEDIATE": "RESTART",
-        "STOP - DONT RESTART IMMEDIATE": "STOP",
-        "Errors not found": "ERRORS NOT FOUND",
-        "Shuffling ambiguous nodes:": "TEMPORAL ISOLATION",
-    }
-    df["LogSage recommendation"] = df["LogSage recommendation"].map(recommendation_mapping)
+    # Map recommendation values
+    df["LogSage recommendation"] = df["LogSage recommendation"].map(RECOMMENDATION_MAPPING)
 
     print("Getting jobs info...")
-    # Apply the function to each job_id
-    df_results = df.apply(lambda row: get_job_info(row["jobid"], row["job_attempt"]), axis=1)
+
+    # Use the parallel function to fetch job info
+    df_results = fetch_job_info_parallel(df, max_workers=10)
 
     # Merge back with original DataFrame
-    df_final = pd.concat([df, df_results], axis=1)
-
-    return df_final
+    return pd.concat([df.reset_index(drop=True), df_results.reset_index(drop=True)], axis=1)
 
 
 def process_notifications_df(df_final):
@@ -184,81 +328,52 @@ def process_notifications_df(df_final):
     df_sorted["prev_job_name"] = df_sorted["job_name"].shift(1)
     df_sorted["prev_LogSage explanation"] = df_sorted["LogSage explanation"].shift(1)
 
-    # Condition: current and previous both match condition and are from the same jobname
-    df_sorted_STOP = df_sorted[
-        (df_sorted["prev_LogSage recommendation"] == "STOP") & (df_sorted["job_name"] == df_sorted["prev_job_name"])
-    ]
+    # Filter for records where previous job exists, is from the same job_name, and previous recommendation was STOP
+    df_with_prev = df_sorted[
+        (df_sorted["prev_job_name"] == df_sorted["job_name"]) &
+        (df_sorted["prev_LogSage recommendation"] == "STOP")
+    ].copy()
 
-    if len(df_sorted_STOP) == 0:
+    if len(df_with_prev) == 0:
         print("No STOP recommendations found")
         return pd.DataFrame()
 
-    df_sorted_STOP = df_sorted_STOP.rename(columns={"LogSage recommendation": "logsage_recommendation"})
-    df_sorted_STOP = df_sorted_STOP.rename(columns={"prev_LogSage recommendation": "prev_job_logsage_recommendation"})
-    df_sorted_STOP = df_sorted_STOP.rename(columns={"LogSage explanation": "logsage_text"})
-    df_sorted_STOP = df_sorted_STOP.rename(columns={"prev_LogSage explanation": "prev_job_logsage_text"})
-    df_sorted_STOP = df_sorted_STOP.rename(columns={"start_time": "slurm_start_time"})
-    df_sorted_STOP = df_sorted_STOP.rename(columns={"end_time": "slurm_end_time"})
+    # Rename columns in a single operation
+    df_with_prev = df_with_prev.rename(columns=COLUMN_RENAME_MAPPING)
 
-    TPs = df_sorted_STOP[df_sorted_STOP["num_checkpoints"] == 0][
-        [
-            "job_id",
-            "job_attempt_index",
-            "job_name",
-            "cluster",
-            "num_checkpoints",
-            "prev_job_logsage_recommendation",
-            "logsage_recommendation",
-            "prev_job_logsage_text",
-            "logsage_text",
-            "slurm_start_time",
-            "slurm_end_time",
-            "total_gpu_count",
-        ]
-    ]
-    FPs = df_sorted_STOP[df_sorted_STOP["num_checkpoints"] != 0][
-        [
-            "job_id",
-            "job_attempt_index",
-            "job_name",
-            "cluster",
-            "num_checkpoints",
-            "prev_job_logsage_recommendation",
-            "logsage_recommendation",
-            "prev_job_logsage_text",
-            "logsage_text",
-            "slurm_start_time",
-            "slurm_end_time",
-            "total_gpu_count",
-        ]
-    ]
-    print("TPs size: ", TPs.shape)
-    print("FPs size: ", FPs.shape)
+    # Select the required columns
+    df_output = df_with_prev[TP_FP_COLUMNS].copy()
 
     # Convert time strings to datetime objects
-    TPs["slurm_start_time"] = pd.to_datetime(TPs["slurm_start_time"], format="%Y-%m-%dT%H:%M:%SZ", utc=True)
-    TPs["slurm_end_time"] = pd.to_datetime(TPs["slurm_end_time"], format="%Y-%m-%dT%H:%M:%SZ", utc=True)
-    FPs["slurm_start_time"] = pd.to_datetime(FPs["slurm_start_time"], format="%Y-%m-%dT%H:%M:%SZ", utc=True)
-    FPs["slurm_end_time"] = pd.to_datetime(FPs["slurm_end_time"], format="%Y-%m-%dT%H:%M:%SZ", utc=True)
+    df_output["slurm_start_time"] = pd.to_datetime(df_output["slurm_start_time"], format="%Y-%m-%dT%H:%M:%SZ", utc=True)
+    df_output["slurm_end_time"] = pd.to_datetime(df_output["slurm_end_time"], format="%Y-%m-%dT%H:%M:%SZ", utc=True)
 
     # Compute duration in hours
-    TPs["elapsed_time_hours"] = (TPs["slurm_end_time"] - TPs["slurm_start_time"]).dt.total_seconds() / 3600
-    FPs["elapsed_time_hours"] = (FPs["slurm_end_time"] - FPs["slurm_start_time"]).dt.total_seconds() / 3600
+    df_output["elapsed_time_hours"] = (df_output["slurm_end_time"] - df_output["slurm_start_time"]).dt.total_seconds() / 3600
 
     # Compute GPU-hours
-    TPs["total_gpu_hours"] = TPs["elapsed_time_hours"] * TPs["total_gpu_count"]
-    FPs["total_gpu_hours"] = FPs["elapsed_time_hours"] * FPs["total_gpu_count"]
+    df_output["total_gpu_hours"] = df_output["elapsed_time_hours"] * df_output["total_gpu_count"]
 
-    total_gpu_hours = TPs["total_gpu_hours"].sum()
-    print(f"Total GPU-hours saved: {total_gpu_hours}")
-    print(f"FP rate: {len(FPs) / (len(FPs) + len(TPs))}")
+    # Add labels based on checkpoints
+    # Since all records have prev_job_logsage_recommendation == "STOP"
+    # TP if no checkpoints, FP if checkpoints exist
+    df_output.loc[df_output["num_checkpoints"] == 0, "label"] = "STOP_TP"
+    df_output.loc[df_output["num_checkpoints"] != 0, "label"] = "STOP_FP"
 
-    TPs["label"] = "STOP_TP"
-    FPs["label"] = "STOP_FP"
+    # Calculate metrics for STOP recommendations
+    stop_tps = len(df_output[df_output["label"] == "STOP_TP"])
+    stop_fps = len(df_output[df_output["label"] == "STOP_FP"])
 
-    df_output = pd.concat([TPs, FPs], axis=0).reset_index(drop=True)
+    print(f"Total records: {len(df_output)}")
+    print(f"STOP TPs: {stop_tps}")
+    print(f"STOP FPs: {stop_fps}")
 
-    return df_output
+    if stop_tps + stop_fps > 0:
+        total_gpu_hours = df_output[df_output["label"] == "STOP_TP"]["total_gpu_hours"].sum()
+        print(f"Total GPU-hours saved: {total_gpu_hours}")
+        print(f"FP rate: {stop_fps / (stop_fps + stop_tps)}")
+
+    return df_output.reset_index(drop=True)
 
 
 def fetch_data(start_time, end_time, upload=True):
@@ -297,5 +412,14 @@ def fetch_data_test():
     fetch_data(start_time, end_time, upload=False)
 
 
+def process_notifications_test():
+    df_final = pd.read_csv("logsage_post_notifications.orig.csv")
+
+    df_output = process_notifications_df(df_final)
+    print("df_output size: ", df_output.shape)
+
+    if len(df_output) > 0:
+        df_output.to_csv("logsage_output.csv", index=False)
+
 if __name__ == "__main__":
-    index_data_test()
+    fetch_data_test()
