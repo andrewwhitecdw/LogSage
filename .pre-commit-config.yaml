@@ -20,12 +20,11 @@ repos:
         # Keep on commit - catches bugs and logic errors
         args: [--fix-only]
       - id: ruff-format
-        stages: [pre-push]
 
   # # Keep MyPy for type checking
   # - repo: https://github.com/pre-commit/mirrors-mypy
   #   rev: v1.8.0
-  #   hooks:
+  #   hooks:grs
   #     - id: mypy
   #       additional_dependencies: [types-all]
 

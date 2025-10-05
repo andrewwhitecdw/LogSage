@@ -17,7 +17,7 @@ PYTHON_VERSION := $(shell python3 -c "import sys; print(f'{sys.version_info.majo
 PYTHON_VERSION_SHORT := $(shell echo $(PYTHON_VERSION) | sed 's/\.//')
 
 # Define all PHONY targets
-.PHONY: clean install help build configure-repos publish publish-shared hooks lint lint-stats secrets test test-html test-coverage bump-patch bump-minor bump-major update-licensecheck setup-pyproject #check-python-env all FORCE
+.PHONY: clean install help build configure-repos export-reqs publish publish-shared hooks lint lint-stats secrets test test-html test-coverage bump-patch bump-minor bump-major update-licensecheck setup-pyproject #check-python-env all FORCE
 
 # # Set default goal to run environment check first
 # .DEFAULT_GOAL := all
@@ -74,10 +74,19 @@ install:
 	@git config core.editor "vim"
 	@poetry config --local virtualenvs.create true
 	@poetry config --local virtualenvs.in-project true
-	# @$(MAKE) configure-repos
+	@-$(MAKE) configure-repos
 	@poetry lock
 	@poetry install --with dev --all-extras
+	@$(MAKE) export-reqs
 	@poetry run pre-commit install --hook-type pre-commit --hook-type pre-push
+
+export-reqs: ## Export dependencies to requirements.txt
+	@echo "Checking for poetry export plugin..."
+	@poetry self show poetry-plugin-export >/dev/null 2>&1 || \
+		(echo "Installing poetry export plugin..." && poetry self add poetry-plugin-export)
+	@echo "Exporting dependencies to requirements.txt..."
+	@poetry export --format=requirements.txt --without-hashes | awk -F';' '{print $1}' > $(CURDIR)/requirements.txt
+	@echo "Requirements exported to $(CURDIR)/requirements.txt"
 
 hooks: ## Run pre-commit hooks
 	@poetry run pre-commit run --all-files --hook-stage commit --hook-stage pre-push
@@ -131,15 +140,21 @@ test-coverage: ## Execute pytest tests under the tests directory with coverage r
 	@echo "  poetry run coverage html"
 
 bump-patch: ## Bump patch version, create commit and tag (don't forget to push with --tags)
-	@poetry run bump2version patch --allow-dirty
+	@echo "Bumping patch version from $$(grep 'current_version = ' .bumpversion.cfg | cut -d' ' -f3)..."
+	@poetry run bump2version patch
+	@echo "✅ Bumped to $$(grep 'current_version = ' .bumpversion.cfg | cut -d' ' -f3) (tag: v$$(grep 'current_version = ' .bumpversion.cfg | cut -d' ' -f3))"
 	@echo "Don't forget to push the changes and tags with: git push && git push --tags"
 
 bump-minor: ## Bump minor version, create commit and tag (don't forget to push with --tags)
-	@poetry run bump2version minor --allow-dirty
+	@echo "Bumping minor version from $$(grep 'current_version = ' .bumpversion.cfg | cut -d' ' -f3)..."
+	@poetry run bump2version minor
+	@echo "✅ Bumped to $$(grep 'current_version = ' .bumpversion.cfg | cut -d' ' -f3) (tag: v$$(grep 'current_version = ' .bumpversion.cfg | cut -d' ' -f3))"
 	@echo "Don't forget to push the changes and tags with: git push && git push --tags"
 
 bump-major: ## Bump major version, create commit and tag (don't forget to push with --tags)
-	@poetry run bump2version major --allow-dirty
+	@echo "Bumping major version from $$(grep 'current_version = ' .bumpversion.cfg | cut -d' ' -f3)..."
+	@poetry run bump2version major
+	@echo "✅ Bumped to $$(grep 'current_version = ' .bumpversion.cfg | cut -d' ' -f3) (tag: v$$(grep 'current_version = ' .bumpversion.cfg | cut -d' ' -f3))"
 	@echo "Don't forget to push the changes and tags with: git push && git push --tags"
 
 build: ## Build wheel package
@@ -147,11 +162,19 @@ build: ## Build wheel package
 	@echo "Wheel package built in dist/ directory"
 
 configure-repos:
-	@echo "Configuring private and shared PyPI repositories..."
-	@poetry config repositories.nv-private-pypi "$(NV_PRIVATE_PYPI_URL)"
-	@poetry config repositories.nv-shared-pypi "$(NV_SHARED_PYPI_URL)"
-	@poetry config http-basic.nv-private-pypi "$(USER)" "$(JFROG_TOKEN)"
-	@poetry config http-basic.nv-shared-pypi "$(USER)" "$(JFROG_TOKEN)"
+	@echo "Configuring custom PyPI repositories (nv-private and nv-shared)..."
+	@if [ -z "$(JFROG_TOKEN)" ]; then \
+		echo "Failed: Missing required environment variable JFROG_TOKEN"; \
+		echo "Skipping custom repository configuration. Only public PyPI packages will be available."; \
+		exit 1; \
+	else \
+		poetry config repositories.nv-private-pypi "$(NV_PRIVATE_PYPI_URL)" && \
+		poetry config repositories.nv-shared-pypi "$(NV_SHARED_PYPI_URL)" && \
+		poetry config http-basic.nv-private-pypi "$(USER)" "$(JFROG_TOKEN)" && \
+		poetry config http-basic.nv-shared-pypi "$(USER)" "$(JFROG_TOKEN)" && \
+		echo "Success: Custom PyPI repositories (nv-private and nv-shared) configured successfully" || \
+		(echo "Failed: Error configuring custom repositories" && exit 1); \
+	fi
 
 publish: build ## Publish wheel package to Artifactory
 	@poetry publish --repository nv-private-pypi

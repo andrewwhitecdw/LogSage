@@ -1,6 +1,6 @@
 {
   "template": "ssh://git@gitlab-master.nvidia.com:12051/networking-ai-security/templates/python-package-poetry.git",
-  "commit": "e120d7581f71ec20dc80ba0ea177a689ae600b51",
+  "commit": "2d4666bf8698e070bf7a9973f054c315983cab16",
   "checkout": null,
   "context": {
     "cookiecutter": {
@@ -14,7 +14,7 @@
       "_nv_private_pypi_url": "https://urm.nvidia.com/artifactory/api/pypi/sw-networking-ai-security-pypi-local",
       "_nv_shared_pypi_url": "https://urm.nvidia.com/artifactory/api/pypi/nv-shared-pypi-local",
       "_template": "ssh://git@gitlab-master.nvidia.com:12051/networking-ai-security/templates/python-package-poetry.git",
-      "_commit": "e120d7581f71ec20dc80ba0ea177a689ae600b51"
+      "_commit": "2d4666bf8698e070bf7a9973f054c315983cab16"
     }
   },
   "directory": null
