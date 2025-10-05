@@ -213,70 +213,123 @@ def fetch_notifications_for_window(created_after, created_before, limit=NOTIFICA
         limit (int): Maximum number of notifications to fetch
 
     Returns:
-        dict: Notifications response from API, or None if request failed
+        dict: Notifications response from API
+
+    Raises:
+        requests.HTTPError: If the API returns an error status code
+        requests.RequestException: If there's a connection error
+        ValueError: If the API response is not valid JSON
     """
     print("fetching from", created_after, "to", created_before)
 
     # Query parameters for time window
     params = {"created_after": created_after, "created_before": created_before, "limit": limit}
 
-    try:
-        response = requests.get(url_nf, params=params)
-        response.raise_for_status()
+    response = requests.get(url_nf, params=params)
+    response.raise_for_status()
 
-        notifications = response.json()
+    notifications = response.json()
 
-        if len(notifications["items"]) == limit:
-            print("Limit exceeded")
+    if len(notifications["items"]) == limit:
+        print("Limit exceeded")
 
-        n_notifications = len(notifications["items"])
-        print("fetched:", n_notifications, "notifications")
+    n_notifications = len(notifications["items"])
+    print("fetched:", n_notifications, "notifications")
 
-        return notifications
-
-    except requests.exceptions.RequestException as e:
-        print(f"Request failed for window {created_after} to {created_before}: {e}")
-        return None
+    return notifications
 
 
-def collect_notifications_data(start_time, end_time, window_hours=WINDOW_SIZE_HOURS, limit=NOTIFICATIONS_LIMIT):
-    """Collect notification data across multiple time windows.
+def collect_notifications_data(start_time, end_time, window_hours=WINDOW_SIZE_HOURS, limit=NOTIFICATIONS_LIMIT, max_workers=10):
+    """Collect notification data across multiple time windows using parallel execution.
 
     Args:
         start_time (datetime): Start time for fetching notifications
         end_time (datetime): End time for fetching notifications
         window_hours (int): Size of each time window in hours
         limit (int): Maximum notifications per window
+        max_workers (int): Number of parallel workers for fetching
 
     Returns:
-        tuple: Four lists (jobids, policies, explanations, attempts)
+        pd.DataFrame: DataFrame with notification data including mapped recommendations
+
+    Raises:
+        RuntimeError: If any notification fetch fails. Execution stops on first failure.
     """
     delta = timedelta(hours=window_hours)
+
+    # Generate all time windows upfront
+    windows = []
     current_time = start_time
-
-    # Initialize lists to collect data from all time windows
-    list_jobid, list_policy, list_explanation, list_attempt = [], [], [], []
-
     while current_time < end_time:
         created_after = current_time.isoformat() + "Z"
         created_before = (current_time + delta).isoformat() + "Z"
-
-        # Fetch notifications for this window
-        notifications = fetch_notifications_for_window(created_after, created_before, limit)
-
-        if notifications:
-            # Process notification items
-            jobids, policies, explanations, attempts = process_notification_items(notifications)
-
-            # Extend the main lists
-            list_jobid.extend(jobids)
-            list_policy.extend(policies)
-            list_explanation.extend(explanations)
-            list_attempt.extend(attempts)
-
+        windows.append((created_after, created_before))
         current_time += delta
 
-    return list_jobid, list_policy, list_explanation, list_attempt
+    print(f"Fetching notifications for {len(windows)} time windows with {max_workers} workers")
+
+    # Use ThreadPoolExecutor for parallel window fetching
+    results = []
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        # Submit all windows for processing
+        future_to_window = {
+            executor.submit(fetch_notifications_for_window, window[0], window[1], limit): idx
+            for idx, window in enumerate(windows)
+        }
+
+        # Process completed futures
+        for future in as_completed(future_to_window):
+            window_idx = future_to_window[future]
+            try:
+                notifications = future.result()
+                if notifications:
+                    results.append((window_idx, notifications))
+            except Exception as e:
+                window = windows[window_idx]
+                error_msg = (
+                    f"\nFailed to fetch notifications for window {window[0]} to {window[1]}.\n"
+                    f"Error: {type(e).__name__}: {e}\n"
+                )
+                print(f"\n{'='*60}")
+                print("ERROR: Notification Fetch Failed")
+                print('='*60)
+                print(error_msg)
+
+                # Cancel any pending futures
+                for pending_future in future_to_window:
+                    if not pending_future.done():
+                        pending_future.cancel()
+
+                # Re-raise the exception to stop execution
+                raise RuntimeError(error_msg) from e
+
+    # Sort results by window index to maintain chronological order
+    results.sort(key=lambda x: x[0])
+
+    # Process all notifications in order
+    list_jobid, list_policy, list_explanation, list_attempt = [], [], [], []
+    for _, notifications in results:
+        # Process notification items
+        jobids, policies, explanations, attempts = process_notification_items(notifications)
+
+        # Extend the main lists
+        list_jobid.extend(jobids)
+        list_policy.extend(policies)
+        list_explanation.extend(explanations)
+        list_attempt.extend(attempts)
+
+    # Create the DataFrame
+    df = pd.DataFrame({
+        "jobid": list_jobid,
+        "job_attempt": list_attempt,
+        "LogSage recommendation": list_policy,
+        "LogSage explanation": list_explanation,
+    })
+
+    # Map recommendation values
+    df["LogSage recommendation"] = df["LogSage recommendation"].map(RECOMMENDATION_MAPPING)
+
+    return df
 
 
 def fetch_notifications(start_time, end_time):
@@ -290,22 +343,11 @@ def fetch_notifications(start_time, end_time):
         pd.DataFrame: DataFrame with notification data including job info
     """
     # Collect notification data across all time windows
-    jobids, policies, explanations, attempts = collect_notifications_data(start_time, end_time)
-
-    # Create the DataFrame
-    df = pd.DataFrame({
-        "jobid": jobids,
-        "job_attempt": attempts,
-        "LogSage recommendation": policies,
-        "LogSage explanation": explanations,
-    })
-
-    # Map recommendation values
-    df["LogSage recommendation"] = df["LogSage recommendation"].map(RECOMMENDATION_MAPPING)
-
-    print("Getting jobs info...")
+    print("Collecting notifications data...")
+    df = collect_notifications_data(start_time, end_time)
 
     # Use the parallel function to fetch job info
+    print("Getting jobs info...")
     df_results = fetch_job_info_parallel(df, max_workers=10)
 
     # Merge back with original DataFrame
@@ -408,18 +450,19 @@ def index_data_test():
 
 def fetch_data_test():
     start_time = datetime(2025, 8, 15, 0, 0)
-    end_time = datetime(2025, 8, 25, 12, 0)
+    end_time = datetime(2025, 8, 15, 5, 0)
     fetch_data(start_time, end_time, upload=False)
 
 
 def process_notifications_test():
-    df_final = pd.read_csv("logsage_post_notifications.orig.csv")
+    df_final = pd.read_csv("logsage_post_notifications.csv")
 
     df_output = process_notifications_df(df_final)
     print("df_output size: ", df_output.shape)
 
     if len(df_output) > 0:
         df_output.to_csv("logsage_output.csv", index=False)
+
 
 if __name__ == "__main__":
     fetch_data_test()
