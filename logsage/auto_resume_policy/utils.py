@@ -1,8 +1,25 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import html
 import ipaddress
 import re
 import string
 from collections import Counter, defaultdict
 from functools import lru_cache
+from multiprocessing import Pool, cpu_count
 
 import numpy as np
 import pandas as pd
@@ -533,7 +550,7 @@ def compress_application_log_ordered(
     return result_log_0[-compress_length:]
 
 
-def check_errors_after_iterations(errors_application_logs_full: list) -> dict:
+def check_errors_after_iterations(errors_application_logs_full: list, iteration_patterns:list) -> dict:
     """Helper function to check errors after iterations
 
     Args:
@@ -544,7 +561,7 @@ def check_errors_after_iterations(errors_application_logs_full: list) -> dict:
     """
     dict_positions = {}
     for i in range(len(errors_application_logs_full)):
-        if check_if_iteration(errors_application_logs_full[i][0]):
+        if check_if_iteration(errors_application_logs_full[i][0], errors_application_logs_full[i][1], iteration_patterns):
             dict_positions["iteration"] = errors_application_logs_full[i][2]
         elif any(word in errors_application_logs_full[i][0].lower() for word in ERROR_WORDS):
             if errors_application_logs_full[i][1] not in dict_positions:
@@ -600,8 +617,8 @@ def is_95_percent_similar_with_duplicates(text1: str, text_list: list[str]) -> b
     return False
 
 
-def get_templates_before_last_n_iterations(tuples, N):
-    iteration_indices = [i for i, (line, _, _) in enumerate(tuples) if check_if_iteration(line)]
+def get_templates_before_last_n_iterations(tuples, N ,iteration_patterns):
+    iteration_indices = [i for i, (line, template, _) in enumerate(tuples) if check_if_iteration(line,template,iteration_patterns)]
 
     if len(iteration_indices) <= N:
         return []
@@ -611,9 +628,9 @@ def get_templates_before_last_n_iterations(tuples, N):
     return [template for i, (_, template, _) in enumerate(tuples) if i < cutoff_index]
 
 
-def remove_pre_cutoff_templates(tuples, N):
+def remove_pre_cutoff_templates(tuples, N, iteration_patterns):
     # Step 1: Get templates before cutoff
-    templates_to_remove = set(get_templates_before_last_n_iterations(tuples, N))
+    templates_to_remove = set(get_templates_before_last_n_iterations(tuples, N, iteration_patterns))
 
     # Step 2: Filter out all tuples with these templates
     filtered_tuples = [(line, template, idx) for (line, template, idx) in tuples if template not in templates_to_remove]
@@ -622,7 +639,7 @@ def remove_pre_cutoff_templates(tuples, N):
 
 
 def compress_application_log_ordered_cut(
-    errors_application_logs_full: list, traceback_dict: dict, started: str, compress_length: int = CONTEXT_SIZE // 2
+    errors_application_logs_full: list, traceback_dict: dict, iteration_patterns: list, started: str, compress_length: int = CONTEXT_SIZE // 2
 ) -> tuple[str, bool]:
     """Helper function to compress to list of errors to log with errors by order
 
@@ -633,14 +650,16 @@ def compress_application_log_ordered_cut(
     Returns:
         application log
     """
+    line_to_pattern = {line: pattern for line, pattern, _ in errors_application_logs_full}
+
     max_iter_index = -1
     error_patterns_before_iter = []
     if started == "JOB STARTED":
         for error in errors_application_logs_full:
-            if check_if_iteration(error[0]):
+            if check_if_iteration(error[0],error[1],iteration_patterns):
                 max_iter_index = error[2]
         for error in errors_application_logs_full:
-            if error[2] < max_iter_index and not check_if_iteration(error[0]):
+            if error[2] < max_iter_index and not check_if_iteration(error[0],error[1],iteration_patterns):
                 error_patterns_before_iter.append(error[1])
     error_patterns_before_iter = list(pd.unique(error_patterns_before_iter))
 
@@ -684,7 +703,7 @@ def compress_application_log_ordered_cut(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if (log, template) not in log_set and not check_if_iteration(log)
+                log for log in logs if (log, template) not in log_set and not check_if_iteration(log,template,iteration_patterns)
             ]
 
         log_full = []
@@ -706,7 +725,8 @@ def compress_application_log_ordered_cut(
 
         if started == "JOB STARTED":
             for i in range(len(result_log_0_lines) - 1, -1, -1):  # Iterate from end to start
-                if check_if_iteration(result_log_0_lines[i]):
+                line = result_log_0_lines[i]
+                if line in line_to_pattern and check_if_iteration(line, line_to_pattern[line], iteration_patterns):
                     count_iter += 1
                     if count_iter == 5:
                         beginning_i = i  # Store the index
@@ -719,7 +739,8 @@ def compress_application_log_ordered_cut(
             max_iter = -1
             min_not_iter = -1
             for i in range(len(result_log_0_lines)):  # Iterate from end to start
-                if check_if_iteration(result_log_0_lines[i]):
+                line = result_log_0_lines[i]
+                if line in line_to_pattern and check_if_iteration(line, line_to_pattern[line], iteration_patterns):
                     max_iter = i
                 elif min_not_iter == -1 and result_log_0_lines[i] in errors_list:
                     min_not_iter = i
@@ -727,7 +748,7 @@ def compress_application_log_ordered_cut(
                 result_log_0 = "\n".join(result_log_0_lines[min_not_iter:])
                 flag_remove = True
 
-            dict_positions = check_errors_after_iterations(errors_application_logs_full)
+            dict_positions = check_errors_after_iterations(errors_application_logs_full, iteration_patterns)
             result_log_0_lines_clean = []
             result_log_0_lines_clean_after = []
             if len(dict_positions) > 0:
@@ -761,7 +782,7 @@ def compress_application_log_ordered_cut(
 
 
 def compress_application_log_not_ordered_cut(
-    errors_application_logs_full: list, traceback_dict: dict, started: str, compress_length: int = CONTEXT_SIZE // 2
+    errors_application_logs_full: list, traceback_dict: dict, iteration_patterns: list, started: str, compress_length: int = CONTEXT_SIZE // 2
 ) -> tuple[str, bool]:
     """Helper function to compress to list of errors to log with errors by order
 
@@ -772,8 +793,10 @@ def compress_application_log_not_ordered_cut(
     Returns:
         application log
     """
+    line_to_pattern = {line: pattern for line, pattern, _ in errors_application_logs_full}
+
     if started == "JOB STARTED":
-        errors_application_logs_full_cutoff = remove_pre_cutoff_templates(errors_application_logs_full, 5)
+        errors_application_logs_full_cutoff = remove_pre_cutoff_templates(errors_application_logs_full, 5, iteration_patterns)
         errors_application_logs_full = errors_application_logs_full_cutoff.copy()
         if len(errors_application_logs_full_cutoff) == 0:
             return "", True
@@ -808,7 +831,7 @@ def compress_application_log_not_ordered_cut(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if (log, template) not in log_set and not check_if_iteration(log)
+                log for log in logs if (log, template) not in log_set and not check_if_iteration(log,template,iteration_patterns)
             ]
 
         log_full = []
@@ -825,7 +848,7 @@ def compress_application_log_not_ordered_cut(
 
 
 def compress_application_log_ordered_user_rec(
-    errors_application_logs_full: list, traceback_dict: dict, started: str, compress_length: int = CONTEXT_SIZE // 2
+    errors_application_logs_full: list, traceback_dict: dict, iteration_patterns: list, started: str, compress_length: int = CONTEXT_SIZE // 2
 ) -> tuple[str, bool]:
     """Helper function to compress to list of errors to log with errors by order
 
@@ -836,6 +859,8 @@ def compress_application_log_ordered_user_rec(
     Returns:
         application log
     """
+    line_to_pattern = {line: pattern for line, pattern, _ in errors_application_logs_full}
+
     flag_remove = False
 
     dict_error_pattern = dict(
@@ -876,7 +901,7 @@ def compress_application_log_ordered_user_rec(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if (log, template) not in log_set and not check_if_iteration(log)
+                log for log in logs if (log, template) not in log_set and not check_if_iteration(log,template,iteration_patterns)
             ]
 
         log_full = []
@@ -898,7 +923,8 @@ def compress_application_log_ordered_user_rec(
 
         if started == "JOB STARTED":
             for i in range(len(result_log_0_lines) - 1, -1, -1):  # Iterate from end to start
-                if check_if_iteration(result_log_0_lines[i]):
+                line = result_log_0_lines[i]
+                if line in line_to_pattern and check_if_iteration(line, line_to_pattern[line], iteration_patterns):
                     count_iter += 1
                     if count_iter == 5:
                         beginning_i = i  # Store the index
@@ -911,7 +937,8 @@ def compress_application_log_ordered_user_rec(
             max_iter = -1
             min_not_iter = -1
             for i in range(len(result_log_0_lines)):  # Iterate from end to start
-                if check_if_iteration(result_log_0_lines[i]):
+                line = result_log_0_lines[i]
+                if line in line_to_pattern and check_if_iteration(line, line_to_pattern[line], iteration_patterns):
                     max_iter = i
                 elif min_not_iter == -1 and result_log_0_lines[i] in errors_list:
                     min_not_iter = i
@@ -919,7 +946,7 @@ def compress_application_log_ordered_user_rec(
                 result_log_0 = "\n".join(result_log_0_lines[min_not_iter:])
                 flag_remove = True
 
-            dict_positions = check_errors_after_iterations(errors_application_logs_full)
+            dict_positions = check_errors_after_iterations(errors_application_logs_full, iteration_patterns)
             result_log_0_lines_clean = []
             if len(dict_positions) > 0:
                 for line in result_log_0_lines:
@@ -933,7 +960,7 @@ def compress_application_log_ordered_user_rec(
     return result_log_0[-compress_length:], flag_remove
 
 
-def check_if_iteration(text: str) -> bool:
+def check_if_iteration(text: str, pattern: str = "", iteration_patterns: list = []) -> bool:
     """Helper function to check if the line is iteration signatures
 
     Args:
@@ -942,6 +969,10 @@ def check_if_iteration(text: str) -> bool:
     Returns:
         True or False
     """
+    if pattern != "" and len(iteration_patterns)>0:
+        if pattern in iteration_patterns:
+            return True
+
     # Change to regex + lower before
     text_lower = text.lower()
     if (
@@ -1201,6 +1232,23 @@ def get_templating(tm_text: list) -> list:
     tm_text_cleaned = [convert_numbers_to_token(text) for text in tm_text_cleaned]
     return tm_text_cleaned
 
+def process_line_templating(line: str) -> str:
+    """Apply all templating transformations to a single line"""
+    line = replace_quoted_text_with_token(line)
+    line = add_spaces_around_punctuation(line)
+    line = convert_hex_to_special_token(line)
+    line = convert_long_words_to_special_token(line)
+    line = convert_numbers_to_token(line)
+    return line
+
+
+def get_templating_multiprocessing(tm_text: list) -> list:
+    """Create templating patterns for a list of log lines using multiprocessing"""
+    num_workers = min(cpu_count(), 8)  # Tune max workers
+    with Pool(processes=num_workers) as pool:
+        tm_text_cleaned = pool.map(process_line_templating, tm_text)
+    return tm_text_cleaned
+
 
 def sanitize_log_text(text: str) -> str:
     """Helper function to remove curly brackets
@@ -1230,10 +1278,256 @@ def prepare_log_for_llm(log_text: str, max_length: int = CONTEXT_SIZE // 2) -> s
 
 def extract_attribution_explanation(text):
     """Extracts Attribution and Explanation from text.
-    Returns a dictionary with 'attribution' and 'explanation' keys.
+    Works for both single-line and multi-line formats.
+
+    Logic:
+    1. Extract text after 'Attribution:' until a newline OR 'Explanation:'.
+    2. Extract text after 'Explanation:' until the end of the text.
     """
-    pattern = r"Attribution:\s*(.*?),\s*Explanation:\s*(.*)"
-    match = re.search(pattern, text, re.DOTALL)
-    if match:
-        return {"attribution": match.group(1).strip(), "explanation": match.group(2).strip()}
-    return {"attribution": "", "explanation": ""}
+    attribution_match = re.search(r"Attribution:\s*(.*?)(?:\n|Explanation:|$)", text, re.DOTALL | re.IGNORECASE)
+    explanation_match = re.search(r"Explanation:\s*(.*)", text, re.DOTALL | re.IGNORECASE)
+
+    attribution = attribution_match.group(1).strip().rstrip(',') if attribution_match else ""
+    explanation = explanation_match.group(1).strip() if explanation_match else ""
+
+    return {"attribution": attribution, "explanation": explanation}
+
+
+def expand_context(original_lines, matches, target_len=50000):
+    # Get initial indices
+    indices = set(idx for _, _, idx in matches)
+
+    # If already too large, return only the error lines
+    if len(indices) >= target_len:
+        error_lines = [original_lines[i] for i in sorted(indices)]
+        return "\n".join(error_lines)
+
+    prev_len = 0
+
+    # Iteratively expand until we exceed target length
+    while True:
+        expanded = set()
+        for i in indices:
+            if i > 0:
+                expanded.add(i - 1)
+            if i < len(original_lines) - 1:
+                expanded.add(i + 1)
+        indices |= expanded
+        if len(indices) >= target_len or len(indices) == prev_len:
+            break
+        prev_len = len(indices)
+
+    selected_lines = [original_lines[i] for i in sorted(indices)]
+    return "\n".join(selected_lines)
+
+
+def expand_context(original_lines, matches, target_len=50000):
+    # Start with indices from matches
+    indices = set(idx for _, _, idx in matches)
+
+    # Convert initial indices to text and check length
+    selected_lines = [original_lines[i] for i in sorted(indices)]
+    current_len = len("\n".join(selected_lines))
+
+    if current_len >= target_len:
+        return "\n".join(selected_lines)
+
+    # Sort matches by index to expand from the last match
+    sorted_matches = sorted(matches, key=lambda x: x[2])
+
+    # Iterative expansion from last match
+    while current_len < target_len:
+        new_indices = set()
+        # Expand starting from the last match
+        for _, _, idx in reversed(sorted_matches):
+            # Add line before
+            if idx > 0 and (idx - 1) not in indices:
+                new_indices.add(idx - 1)
+                temp_lines = [original_lines[i] for i in sorted(indices | new_indices)]
+                if len("\n".join(temp_lines)) >= target_len:
+                    indices |= new_indices
+                    return "\n".join([original_lines[i] for i in sorted(indices)])
+            # Add line after
+            if idx < len(original_lines) - 1 and (idx + 1) not in indices:
+                new_indices.add(idx + 1)
+                temp_lines = [original_lines[i] for i in sorted(indices | new_indices)]
+                if len("\n".join(temp_lines)) >= target_len:
+                    indices |= new_indices
+                    return "\n".join([original_lines[i] for i in sorted(indices)])
+        if not new_indices:
+            break  # no more lines to expand
+        indices |= new_indices
+        selected_lines = [original_lines[i] for i in sorted(indices)]
+        current_len = len("\n".join(selected_lines))
+
+    return "\n".join(selected_lines)
+
+
+def expand_context(original_lines, tuples_list, max_len=50000):
+    # Check if the total length of lines in tuples already exceeds max_len
+    initial_lines = [line for line, _, _ in tuples_list]
+    if sum(len(line) for line in initial_lines) > max_len:
+        return "\n".join(initial_lines)
+
+    expanded_indices = set()
+    result_lines = []
+
+    # Start from the last tuple in the list
+    for _, _, idx in reversed(tuples_list):
+        # Start with the current index
+        indices_to_add = [idx]
+        offset = 1
+
+        while True:
+            added_any = False
+            for i in [idx - offset, idx + offset]:
+                if 0 <= i < len(original_lines) and i not in indices_to_add:
+                    indices_to_add.append(i)
+                    added_any = True
+
+            # Check length after adding each batch
+            current_text = "\n".join(original_lines[i] for i in sorted(indices_to_add))
+            if len(current_text) > max_len:
+                # Only take lines up to exceeding the limit
+                truncated_text = ""
+                for i in sorted(indices_to_add):
+                    if len(truncated_text) + len(original_lines[i]) + 1 > max_len:
+                        break
+                    truncated_text += original_lines[i] + "\n"
+                return truncated_text.rstrip("\n")
+
+            if not added_any:
+                break  # No more lines to add
+            offset += 1
+
+        # Add lines for this tuple if not already added
+        for i in sorted(indices_to_add):
+            if i not in expanded_indices:
+                result_lines.append(original_lines[i])
+                expanded_indices.add(i)
+
+    # Return all collected lines with "\n"
+    return "\n".join(result_lines)
+
+def return_lines_size(index_to_add,original_lines):
+    lines = [original_lines[i] for i in pd.unique(index_to_add)]
+    return len("\n".join(lines))
+
+
+def get_last_indices(data, pattern_lens):
+    pattern_to_indices = defaultdict(list)
+    for _, pattern, index in data:
+        pattern_to_indices[pattern].append(index)
+
+    indices = []
+    for pattern, n_rows in pattern_lens.items():
+        indices.extend(pattern_to_indices.get(pattern, [])[-n_rows:])
+    return sorted(indices)
+
+def expand_context(original_lines, tuples_list, max_len=50000):
+
+    global_amount_per_pattern = int(
+        max_len / (0.000000000001 + len( pd.unique([error[1] for error in tuples_list])))
+    )
+    amount_per_pattern = {}
+    for log in tuples_list:
+        amount_per_pattern[log[1]] = int(global_amount_per_pattern / len(log[0]))
+
+    errors_idx = get_last_indices(tuples_list, amount_per_pattern)#[item[2] for item in tuples_list]
+    index_to_add = get_last_indices(tuples_list, amount_per_pattern)#[item[2] for item in tuples_list]
+
+    # Check if the total length of lines in tuples already exceeds max_len
+    initial_lines = [line for line, _, _ in tuples_list]
+    if sum(len(line) for line in initial_lines) > max_len:
+        return "\n".join([original_lines[i] for i in sorted(errors_idx)])
+
+
+    offset_idx = 1
+    while True:
+        for i in errors_idx:
+            if i - offset_idx > -1:
+                index_to_add.append(i - offset_idx)
+            if i + offset_idx < len(original_lines):
+                index_to_add.append(i + offset_idx)
+            if return_lines_size(index_to_add,original_lines)>max_len:
+                return "\n".join([original_lines[i] for i in pd.unique(sorted(index_to_add))])
+        offset_idx+=1
+        if offset_idx >= 100:
+            return "\n".join([original_lines[i] for i in pd.unique(sorted(index_to_add))])
+
+# Compile common dangerous patterns once
+_RE_SCRIPT_TAGS = re.compile(r"<\s*script[^>]*>.*?<\s*/\s*script\s*>", re.IGNORECASE | re.DOTALL)
+_RE_STYLE_TAGS = re.compile(r"<\s*style[^>]*>.*?<\s*/\s*style\s*>", re.IGNORECASE | re.DOTALL)
+_RE_IFRAME = re.compile(r"<\s*(iframe|object|embed|link|meta)[^>]*>.*?<\s*/\s*\1\s*>", re.IGNORECASE | re.DOTALL)
+_RE_TAGS_SELF_CLOSE = re.compile(r"<\s*(iframe|object|embed|link|meta)[^>]*\/\s*>", re.IGNORECASE | re.DOTALL)
+
+# Remove attributes that start with "on" (onclick, onmouseover, ...)
+_RE_EVENT_ATTRS = re.compile(r'\s+on\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
+
+# Remove javascript:, vbscript:, data: URIs in href/src attributes
+_RE_JS_PROTOCOL = re.compile(r'(\s+(?:href|src)\s*=\s*)(["\']?)\s*(?:javascript:|vbscript:|data:)[^"\'>\s]*\2', re.IGNORECASE)
+
+# Remove style attributes that contain expression() or behavior:url(...)
+_RE_DANGEROUS_STYLE = re.compile(r'\s+style\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
+_RE_CSS_EXPR = re.compile(r'expression\s*\(|behavior\s*:', re.IGNORECASE)
+
+# Remove inline JS like eval(...), new Function(...)
+_RE_JS_FUNCS = re.compile(r'eval\s*\(|new\s+Function\s*\(|setTimeout\s*\(|setInterval\s*\(', re.IGNORECASE)
+
+# Remove <...> tags left behind optionally (if you want to keep plain text only)
+_RE_ANY_TAG = re.compile(r'<[^>]+>')
+
+def sanitize_xss(text: str, remove_all_tags: bool = False) -> str:
+    """Heuristic XSS filter using regexes.
+    - Removes <script> and <style> tag blocks
+    - Removes iframe/object/embed/link/meta tags and self-closed equivalents
+    - Strips event handler attributes (onclick/onload/...)
+    - Removes href/src attributes that start with javascript:, vbscript:, or data:
+    - Removes style attributes and style content containing expression/behavior
+    - Removes obvious JS function calls like eval(, new Function, setTimeout(, setInterval(
+    - Optionally strips ALL remaining HTML tags (remove_all_tags=True)
+    Returns sanitized text. For final output in HTML context, prefer calling html.escape()
+    """
+    if not text:
+        return text
+
+    s = text
+
+    # remove script & style blocks
+    s = _RE_SCRIPT_TAGS.sub("", s)
+    s = _RE_STYLE_TAGS.sub("", s)
+
+    # remove iframe/object/embed/link/meta tags (block + self-closing)
+    s = _RE_IFRAME.sub("", s)
+    s = _RE_TAGS_SELF_CLOSE.sub("", s)
+
+    # strip event handler attributes
+    s = _RE_EVENT_ATTRS.sub("", s)
+
+    # strip href/src with dangerous protocols
+    s = _RE_JS_PROTOCOL.sub(r'\1\2#\2', s)  # replace with harmless '#' or remove URI
+    # alternatively: use r'\1\2\2' to remove the attribute entirely
+
+    # remove style attributes that are dangerous
+    # first find style attributes and remove if they contain 'expression' or 'behavior:'
+    def _strip_bad_style(match):
+        a = match.group(0)
+        if _RE_CSS_EXPR.search(a):
+            return ""  # drop entire style attr
+        return a  # keep style attribute if it doesn't contain obvious patterns
+
+    s = _RE_DANGEROUS_STYLE.sub(_strip_bad_style, s)
+
+    # remove inline JS function calls
+    s = _RE_JS_FUNCS.sub("", s)
+
+    # Optionally drop any remaining tags to produce plain text
+    if remove_all_tags:
+        s = _RE_ANY_TAG.sub("", s)
+
+    # Finally, escape remaining angle brackets to be safe when embedding back into HTML
+    s = html.escape(s)
+
+    # You may want to unescape common safe entities, but usually escaping is safest.
+    return s
+

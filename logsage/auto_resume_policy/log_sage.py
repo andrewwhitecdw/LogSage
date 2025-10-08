@@ -1,16 +1,22 @@
-#  Copyright (c) 2024, NVIDIA CORPORATION.  All rights reserved.
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 #
-#  NVIDIA CORPORATION and its licensors retain all intellectual property
-#  and proprietary rights in and to this software, related documentation
-#  and any modifications thereto.  Any use, reproduction, disclosure or
-#  distribution of this software and related documentation without an express
-#  license agreement from NVIDIA CORPORATION is strictly prohibited.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 
 import argparse
 import logging
 import os
 import uuid
-from pathlib import Path
 
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
@@ -25,6 +31,7 @@ from logsage.auto_resume_policy.attribution_classes import (
 from logsage.auto_resume_policy.consts import llm_model
 from logsage.auto_resume_policy.error_attribution import get_proposed_solution_cat
 from logsage.auto_resume_policy.error_extraction import return_application_errors
+from logsage.auto_resume_policy.utils import sanitize_xss
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -95,15 +102,22 @@ def get_attribution_from_file(log_path, error_llm, isolation, attribution, verbo
         )
     logger.info("Policy suggestion started")
     logger.info("------------- Error attribution started -------------")
-    auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
-        get_proposed_solution_cat(llm, app_data, isolation, attribution, verbose)
-    )
+    auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = get_proposed_solution_cat(llm, app_data, isolation, attribution, verbose)
 
     logger.info(auto_resume_output)
 
+    application_errors_list_unique = [sanitize_xss(error, remove_all_tags=False) for error in
+                                      app_data.application_errors_list_unique]
+    application_errors_full = [sanitize_xss(error, remove_all_tags=False) for error in
+                               application_errors_full]
+    auto_resume_output = sanitize_xss(auto_resume_output, remove_all_tags=False)
+    auto_resume_verbose = sanitize_xss(auto_resume_verbose, remove_all_tags=False)
+    attribution_output = sanitize_xss(attribution_output, remove_all_tags=False)
+    attribution_verbose = sanitize_xss(attribution_verbose, remove_all_tags=False)
+
     return ErrorAttribution(
         application_errors_full=application_errors_full,
-        application_errors_unique=app_data.application_errors_list_unique,
+        application_errors_unique=application_errors_list_unique,
         syslogs_errors_full=[],
         syslogs_errors_unique=[],
         auto_resume=auto_resume_output,
@@ -111,73 +125,6 @@ def get_attribution_from_file(log_path, error_llm, isolation, attribution, verbo
         attribution=attribution_output,
         attribution_verbose=attribution_verbose,
     )
-
-
-def get_attribution_from_directory(directory_path):
-    """Process all .txt log files in the given directory to extract application errors and resume policy.
-
-    Args:
-        directory_path (str): Path to the directory containing .txt log files.
-        cache_dict (dict): Cache dictionary for reuse across files.
-
-    Returns:
-        dict: Mapping of filename to application errors extracted.
-    """
-    # Initialize the LLM once
-    llm = get_llm()
-
-    output = {}
-    # Get all files matching pattern log_<rank>.txt
-    log_files = list(Path(directory_path).glob("log_*.txt"))
-    log_lines = []
-    for file_path in log_files:
-        logger.info(f"Processing file: {file_path}")
-
-        # Extract rank from filename
-        filename = Path(file_path).name
-        rank = filename.split("_")[1].split(".")[0]
-        try:
-            # Read lines and prepend rank
-            with Path(file_path).open() as f:
-                lines = f.readlines()
-
-            updated_lines = [f"{rank}: {line}" for line in lines]
-
-            log_lines.extend(updated_lines)
-
-            logger.info(f"Error extraction started for: {filename}")
-
-        except Exception as e:
-            logger.error(f"Failed to process {filename}: {e}")
-            output[filename] = f"Error: {e!s}"
-
-    app_data = return_application_errors(llm, log_lines, cache_dict, "")
-    application_errors_full = [error[0] for error in app_data.application_errors_list_full]
-    directory = True
-
-    if len(app_data.application_errors_list_full) == 0:
-        logger.info("Error not found")
-        return ErrorAttribution(
-            application_errors_full=[],
-            application_errors_unique=app_data.application_errors_list_unique,
-            syslogs_errors_full=[],
-            syslogs_errors_unique=[],
-            attribution="",
-        )
-    logger.info("Policy suggestion started")
-    logger.info("------------- Error attribution started -------------")
-    solution_cat_proposed, training_started = get_proposed_solution_cat(llm, app_data, directory)
-
-    logger.info(solution_cat_proposed)
-
-    return ErrorAttribution(
-        application_errors_full=application_errors_full,
-        application_errors_unique=app_data.application_errors_list_unique,
-        syslogs_errors_full=[],
-        syslogs_errors_unique=[],
-        attribution=solution_cat_proposed,
-    )
-
 
 def get_attribution_from_logs(
     llm: ChatNVIDIA, log_lines: list[str], syslogs_lines: list[str], participated_hosts: list[str]
@@ -216,14 +163,23 @@ def get_attribution_from_logs(
             )
         logger.info("Policy suggestion started")
         logger.info("------------- Error attribution started -------------")
-        auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
-            get_proposed_solution_cat(llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
-        )
+        auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = get_proposed_solution_cat(llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
+
         logger.info(auto_resume_output)
+
+        application_errors_list_unique = [sanitize_xss(error, remove_all_tags=False) for error in
+                                   app_data.application_errors_list_unique]
+        application_errors_full = [sanitize_xss(error, remove_all_tags=False) for error in
+                                                application_errors_full]
+        auto_resume_output = sanitize_xss(auto_resume_output, remove_all_tags=False)
+        auto_resume_verbose = sanitize_xss(auto_resume_verbose, remove_all_tags=False)
+        attribution_output = sanitize_xss(attribution_output, remove_all_tags=False)
+        attribution_verbose = sanitize_xss(attribution_verbose, remove_all_tags=False)
+
 
         return ErrorAttribution(
             application_errors_full=application_errors_full,
-            application_errors_unique=app_data.application_errors_list_unique,
+            application_errors_unique=application_errors_list_unique,
             syslogs_errors_full=[],
             syslogs_errors_unique=[],
             auto_resume=auto_resume_output,
@@ -292,15 +248,23 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
 
         # Get solution category and attribution
         logger.info("Getting policy suggestions")
-        auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
-            get_proposed_solution_cat(llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
-        )
+        auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = get_proposed_solution_cat(llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
 
         logger.info(f"Policy suggestion: {auto_resume_output}")
 
+        application_errors_list_unique = [sanitize_xss(error, remove_all_tags=False) for error in
+                                          app_data.application_errors_list_unique]
+        application_errors_full = [sanitize_xss(error, remove_all_tags=False) for error in
+                                                application_errors_full]
+        auto_resume_output = sanitize_xss(auto_resume_output, remove_all_tags=False)
+        auto_resume_verbose = sanitize_xss(auto_resume_verbose, remove_all_tags=False)
+        attribution_output = sanitize_xss(attribution_output, remove_all_tags=False)
+        attribution_verbose = sanitize_xss(attribution_verbose, remove_all_tags=False)
+
+
         return ErrorAttributionWithJobId(
             application_errors_full=application_errors_full,
-            application_errors_unique=app_data.application_errors_list_unique,
+            application_errors_unique=application_errors_list_unique,
             syslogs_errors_full=[],
             syslogs_errors_unique=[],
             auto_resume=auto_resume_output,

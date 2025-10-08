@@ -1,3 +1,18 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import unittest
 
 from logsage.auto_resume_policy.attribution_classes import AppLogs, FakeListLLM, LRUCache
@@ -63,6 +78,7 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration=application_errors_list_iteration,
             traceback_dict={},
             training_started=training_started,
+            iteration_patterns=[],
         )
 
         result = get_proposed_solution_policies(
@@ -105,6 +121,7 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration=application_errors_list_iteration,
             traceback_dict={},
             training_started=training_started,
+            iteration_patterns=[],
         )
 
         result = get_proposed_solution_policies(
@@ -156,6 +173,7 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration=application_errors_list_iteration,
             traceback_dict={},
             training_started=training_started,
+            iteration_patterns = [],
         )
 
         result = get_proposed_solution_policies(
@@ -203,6 +221,7 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration=application_errors_list_iteration,
             traceback_dict={},
             training_started=training_started,
+            iteration_patterns=[],
         )
 
         result = get_proposed_solution_policies(
@@ -254,6 +273,7 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration=application_errors_list_iteration,
             traceback_dict={},
             training_started=training_started,
+            iteration_patterns=[],
         )
 
         result = get_proposed_solution_policies(
@@ -306,6 +326,7 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration=application_errors_list_iteration,
             traceback_dict={},
             training_started=training_started,
+            iteration_patterns=[],
         )
 
         result = get_proposed_solution_policies(
@@ -356,6 +377,7 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration=application_errors_list_iteration,
             traceback_dict={},
             training_started=training_started,
+            iteration_patterns=[],
         )
 
         result = get_proposed_solution_policies(
@@ -416,6 +438,7 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration=application_errors_list_iteration,
             traceback_dict={},
             training_started=training_started,
+            iteration_patterns=[],
         )
 
         result = get_cordon_nodes(
@@ -468,6 +491,7 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration=application_errors_list_iteration,
             traceback_dict={},
             training_started=training_started,
+            iteration_patterns=[],
         )
 
         result = get_cordon_nodes(
@@ -642,6 +666,7 @@ class TestLLMOutput(unittest.TestCase):
             batch_responses=[["yes"], ["yes", "yes", "yes"]],
             invoke_response=[
                 """yes""",
+                """yes""",
                 """Based on the provided application errors, I would categorize them as follows:
                              'HARDWARE': 30,
                              'NUMERICAL INSTABILITY': 0,
@@ -702,6 +727,7 @@ class TestLLMOutput(unittest.TestCase):
             batch_responses=[["20", "20"]],
             invoke_response=[
                 """yes""",
+                """yes""",
                 """Based on the provided errors, I would categorize them as follows:
                              'HARDWARE': 60,
                              'NUMERICAL INSTABILITY': 0,
@@ -755,6 +781,7 @@ class TestLLMOutput(unittest.TestCase):
                 ],
             ],
             invoke_response=[
+                """yes""",
                 """yes""",
                 """Based on the provided errors, I would categorize them as follows:
 
@@ -861,6 +888,7 @@ networking: 80'""",
             batch_responses=[["yes"], ["yes", "yes", "yes"]],
             invoke_response=[
                 """yes""",
+                """yes""",
                 """Based on the provided application errors, I would categorize them as follows:
                              'HARDWARE': 30,
                              'NUMERICAL INSTABILITY': 0,
@@ -928,6 +956,7 @@ networking: 80'""",
             batch_responses=[["20", "20"]],
             invoke_response=[
                 """yes""",
+                """yes""",
                 """Based on the provided errors, I would categorize them as follows:
                              'HARDWARE': 30,
                              'NUMERICAL INSTABILITY': 0,
@@ -989,6 +1018,7 @@ networking: 80'""",
                 ],
             ],
             invoke_response=[
+                """yes""",
                 """yes""",
                 """Based on the provided errors, I would categorize them as follows:
 
@@ -1078,6 +1108,7 @@ networking: 80'""",
             ],
             invoke_response=[
                 """yes""",
+                """yes""",
                 """Based on the provided errors, I would categorize them as follows:
 
 'HARDWARE': 80,
@@ -1140,6 +1171,7 @@ networking: 80'""",
                 ],
             ],
             invoke_response=[
+                """yes""",
                 """yes""",
                 """Based on the provided errors, I would categorize them as follows:
 

@@ -81,7 +81,7 @@ build-backend = "poetry.core.masonry.api"
 # Ruff configuration - replaces Black, isort, and most Pylint rules
 [tool.ruff]
 line-length = 120
-target-version = "py311"
+target-version = "py313"
 extend-exclude = [
     ".git",
     ".venv",
@@ -221,7 +221,7 @@ filterwarnings = [
 
 # MyPy configuration - for type checking
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.13"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true

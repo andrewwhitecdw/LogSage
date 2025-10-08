@@ -1,17 +1,30 @@
-#  Copyright (c) 2024, NVIDIA CORPORATION.  All rights reserved.
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 #
-#  NVIDIA CORPORATION and its licensors retain all intellectual property
-#  and proprietary rights in and to this software, related documentation
-#  and any modifications thereto.  Any use, reproduction, disclosure or
-#  distribution of this software and related documentation without an express
-#  license agreement from NVIDIA CORPORATION is strictly prohibited.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 
 SIZE = 4000
 SIZE_TRACE = 1000
 BATCH_WIDTH = 1000
+BATCH_LLM_CALLS = 50
+NUMBER_LAST_LINES = -1
 
-llm_model = "nvdev/meta/llama-3.1-70b-instruct"
-llm_function_id = "https://api.nvcf.nvidia.com/v2/nvcf/pexec/functions/8e04ee4f-53a5-4a39-85bd-fd40e635e799"
+DOMAIN_SIZE = 8 # Hopper, 4 Blackwell
+ISOLATION_COUNT = 2
+
+#llm_model = "nvdev/meta/llama-3.1-70b-instruct"
+llm_model = "nvdev/meta/llama-3.3-70b-instruct"
+#llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
 
 ERROR_WORDS = [
     "nccl error",
@@ -65,6 +78,7 @@ NOT_HARDWARE_WORDS = [
 ]
 
 BENIGN_WORDS = [
+    'raise SignalException(f"Process',
     "The autoscaler failed with the following error",
     "srun: error:",
     "Accept failed Resource temporarily unavailable",
@@ -91,11 +105,11 @@ BENIGN_WORDS = [
     "sbcast: error",
 ]
 
-MINIMUM_ERRORS_BEGINNING = 10
-MINIMUM_LINES = 100
-FIRST_RATIO = 0.5
-BEGINNING_RATION = 0.4
-BEGINNING_MULTI = 2.5
+#MINIMUM_ERRORS_BEGINNING = 10
+#MINIMUM_LINES = 100
+#FIRST_RATIO = 0.5
+#BEGINNING_RATION = 0.4
+#BEGINNING_MULTI = 2.5
 
 JOB_STARTED_NOT_DICT = {
     "job started": "The errors happened, during the job training process",

@@ -1,3 +1,18 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """Auto-Resume-Policy: Command-line interface for analyzing GPU cluster job logs.
 
 This tool analyzes log files from GPU cluster job failures, extracts error patterns,
@@ -11,15 +26,10 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from error_attribution import (
-    get_cordon_nodes,
-    get_proposed_solution_cat,
-    get_proposed_solution_policies,
-    return_information_from_nvidia_doc,
-)
+from error_attribution import get_cordon_nodes, get_proposed_solution_cat, get_proposed_solution_policies
 
 # Import project modules
-from error_extraction import return_application_errors, return_syslogs_errors
+from error_extraction import return_application_errors
 
 
 def setup_argparse():
@@ -103,18 +113,8 @@ def analyze_logs(app_log_path, sys_log_path=None, full_analysis=False, cordon_ch
         results["recommendation"] = "No errors detected, no action needed."
         return results
 
-    # Process system logs if provided
-    sys_errors = []
-    sys_errors_sus = []
-    if sys_log_path:
-        print(f"Processing system log: {sys_log_path}")
-        messages, hostnames, timestamps = parse_syslog(sys_log_path)
-        if messages:
-            sys_errors, sys_errors_sus, sys_errors_unique = return_syslogs_errors(messages, hostnames, timestamps)
-            results["system_log"] = sys_log_path
-            results["system_error_count"] = len(sys_errors)
-
     # Get error categorization
+    sys_errors = []
     print("Analyzing errors and determining root causes...")
     error_analysis = get_proposed_solution_cat(app_errors, sys_errors, tm_text, unique_errors, iteration_errors, False)
 
@@ -139,11 +139,6 @@ def analyze_logs(app_log_path, sys_log_path=None, full_analysis=False, cordon_ch
             app_errors, sys_errors, tm_text, policies, finished, error_category, trace_list_text, []
         )
         results["policy_recommendation"] = policy_recommendation
-
-        # Get NVIDIA documentation for specific error codes
-        nvidia_info = return_information_from_nvidia_doc([error[0] for error in app_errors])
-        if nvidia_info:
-            results["nvidia_documentation"] = nvidia_info
 
     return results
 
