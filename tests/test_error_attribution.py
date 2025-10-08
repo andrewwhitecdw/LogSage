@@ -173,7 +173,7 @@ class TestLLMOutput(unittest.TestCase):
             application_errors_list_iteration=application_errors_list_iteration,
             traceback_dict={},
             training_started=training_started,
-            iteration_patterns = [],
+            iteration_patterns=[],
         )
 
         result = get_proposed_solution_policies(

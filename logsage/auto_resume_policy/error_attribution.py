@@ -71,17 +71,17 @@ from logsage.auto_resume_policy.utils import (
 logger = logging.getLogger("uvicorn.error")
 
 
-def check_end_iteration(application_log,application_errors_list_iteration,iteration_patterns):
+def check_end_iteration(application_log, application_errors_list_iteration, iteration_patterns):
     application_log_lines = application_log.split("\n")
     # Check if all lines return True
     line_to_pattern = {line: pattern for line, pattern, _ in application_errors_list_iteration}
-    list_items = [check_if_iteration(line, line_to_pattern[line], iteration_patterns)
+    list_items = [
+        check_if_iteration(line, line_to_pattern[line], iteration_patterns)
         for line in application_log_lines
-        if line in line_to_pattern]
-    all_iteration = all(
-        list_items
-    )
-    return all_iteration and len(list_items)>0
+        if line in line_to_pattern
+    ]
+    all_iteration = all(list_items)
+    return all_iteration and len(list_items) > 0
 
 
 def parse_text_to_dict(text: str) -> dict:
@@ -259,7 +259,13 @@ def get_proposed_solution_cat(
                 attribution_explanation = ""
 
         if verbose:
-            result_sol = auto_resume_output,auto_resume_explanation,attribution_output,attribution_explanation,result_sol[1],
+            result_sol = (
+                auto_resume_output,
+                auto_resume_explanation,
+                attribution_output,
+                attribution_explanation,
+                result_sol[1],
+            )
         else:
             result_sol = auto_resume_output, "", attribution_output, "", result_sol[1]
 
@@ -333,7 +339,9 @@ def get_proposed_solution_policies(
             CONTEXT_SIZE,
         )
 
-    end_iteration = check_end_iteration(application_log,app_data.application_errors_list_iteration,app_data.iteration_patterns)
+    end_iteration = check_end_iteration(
+        application_log, app_data.application_errors_list_iteration, app_data.iteration_patterns
+    )
     if end_iteration:
         if verbose:
             return "RESTART IMMEDIATE", "The training continues after the errors", "", "", app_data.training_started
@@ -369,7 +377,7 @@ def get_proposed_solution_policies(
         template_policy_instructions = template_policy_instructions_training_not_started
 
     for policy in policies:
-        template_policy_instructions += "\n"+policy + ", in the following cases:\n" + policies_dict[policy] + "\n"
+        template_policy_instructions += "\n" + policy + ", in the following cases:\n" + policies_dict[policy] + "\n"
     template_policy_instructions = (
         template_policy_instructions
         + template_policy_instructions_output_format
@@ -418,7 +426,11 @@ def get_proposed_solution_policies(
 
     if attribution:
         application_log_user_rec, flag_remove = compress_application_log_ordered_user_rec(
-            app_data.application_errors_list_iteration, app_data.traceback_dict, app_data.iteration_patterns, app_data.training_started, CONTEXT_SIZE
+            app_data.application_errors_list_iteration,
+            app_data.traceback_dict,
+            app_data.iteration_patterns,
+            app_data.training_started,
+            CONTEXT_SIZE,
         )
         application_log_user_rec = sanitize_log_text(application_log_user_rec)
 
@@ -443,11 +455,14 @@ def get_proposed_solution_policies(
         if "STOP" not in restart_or_stop:
             intermittent = "because the issue intermittent."
 
-        template_proposed_solution = f"""Provide attribution for the following errors:
+        template_proposed_solution = (
+            f"""Provide attribution for the following errors:
                 These are the application errors: {application_log_user_rec}
                 It's recommended to: {restart_or_stop} to next job {intermittent}
                 {result_main_issue}, Use the main issue to explain the attribution.
-                """ + attribution_category_template
+                """
+            + attribution_category_template
+        )
 
         prompt_prop_sol = PromptTemplate.from_template(template_proposed_solution)
 
@@ -467,7 +482,13 @@ def get_proposed_solution_policies(
 
     attribution_dict = extract_attribution_explanation(result_proposed_sol)
     if verbose:
-        return result_sol.split("\n")[0],result_sol.split("\n")[1],attribution_dict["attribution"],attribution_dict["explanation"],app_data.training_started,
+        return (
+            result_sol.split("\n")[0],
+            result_sol.split("\n")[1],
+            attribution_dict["attribution"],
+            attribution_dict["explanation"],
+            app_data.training_started,
+        )
     return result_sol.split("\n")[0], "", attribution_dict["attribution"], "", app_data.training_started
 
 
@@ -673,9 +694,7 @@ def get_cordon_nodes(
     ]
 
     errors_list_hardware_full_filter_no_gpu = [
-        error
-        for error in application_errors_list_full_purified
-        if (error[1] in errors_list_hardware_patterns)
+        error for error in application_errors_list_full_purified if (error[1] in errors_list_hardware_patterns)
     ]
 
     # If there is a match between port down and completion errors, we are removing the completion errors to try identifying other errors, we will add the port down as ambiguous bad node
@@ -905,10 +924,8 @@ def get_cordon_nodes(
                 logger.info("Nodes cordoning ended")
                 return result_isolate
         else:
-
             result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose, directory)
             return result_sol
     else:
-
         result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose, directory)
         return result_sol

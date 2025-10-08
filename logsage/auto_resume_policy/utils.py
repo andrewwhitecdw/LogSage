@@ -550,7 +550,7 @@ def compress_application_log_ordered(
     return result_log_0[-compress_length:]
 
 
-def check_errors_after_iterations(errors_application_logs_full: list, iteration_patterns:list) -> dict:
+def check_errors_after_iterations(errors_application_logs_full: list, iteration_patterns: list) -> dict:
     """Helper function to check errors after iterations
 
     Args:
@@ -561,7 +561,9 @@ def check_errors_after_iterations(errors_application_logs_full: list, iteration_
     """
     dict_positions = {}
     for i in range(len(errors_application_logs_full)):
-        if check_if_iteration(errors_application_logs_full[i][0], errors_application_logs_full[i][1], iteration_patterns):
+        if check_if_iteration(
+            errors_application_logs_full[i][0], errors_application_logs_full[i][1], iteration_patterns
+        ):
             dict_positions["iteration"] = errors_application_logs_full[i][2]
         elif any(word in errors_application_logs_full[i][0].lower() for word in ERROR_WORDS):
             if errors_application_logs_full[i][1] not in dict_positions:
@@ -617,8 +619,10 @@ def is_95_percent_similar_with_duplicates(text1: str, text_list: list[str]) -> b
     return False
 
 
-def get_templates_before_last_n_iterations(tuples, N ,iteration_patterns):
-    iteration_indices = [i for i, (line, template, _) in enumerate(tuples) if check_if_iteration(line,template,iteration_patterns)]
+def get_templates_before_last_n_iterations(tuples, N, iteration_patterns):
+    iteration_indices = [
+        i for i, (line, template, _) in enumerate(tuples) if check_if_iteration(line, template, iteration_patterns)
+    ]
 
     if len(iteration_indices) <= N:
         return []
@@ -639,7 +643,11 @@ def remove_pre_cutoff_templates(tuples, N, iteration_patterns):
 
 
 def compress_application_log_ordered_cut(
-    errors_application_logs_full: list, traceback_dict: dict, iteration_patterns: list, started: str, compress_length: int = CONTEXT_SIZE // 2
+    errors_application_logs_full: list,
+    traceback_dict: dict,
+    iteration_patterns: list,
+    started: str,
+    compress_length: int = CONTEXT_SIZE // 2,
 ) -> tuple[str, bool]:
     """Helper function to compress to list of errors to log with errors by order
 
@@ -656,10 +664,10 @@ def compress_application_log_ordered_cut(
     error_patterns_before_iter = []
     if started == "JOB STARTED":
         for error in errors_application_logs_full:
-            if check_if_iteration(error[0],error[1],iteration_patterns):
+            if check_if_iteration(error[0], error[1], iteration_patterns):
                 max_iter_index = error[2]
         for error in errors_application_logs_full:
-            if error[2] < max_iter_index and not check_if_iteration(error[0],error[1],iteration_patterns):
+            if error[2] < max_iter_index and not check_if_iteration(error[0], error[1], iteration_patterns):
                 error_patterns_before_iter.append(error[1])
     error_patterns_before_iter = list(pd.unique(error_patterns_before_iter))
 
@@ -703,7 +711,9 @@ def compress_application_log_ordered_cut(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if (log, template) not in log_set and not check_if_iteration(log,template,iteration_patterns)
+                log
+                for log in logs
+                if (log, template) not in log_set and not check_if_iteration(log, template, iteration_patterns)
             ]
 
         log_full = []
@@ -782,7 +792,11 @@ def compress_application_log_ordered_cut(
 
 
 def compress_application_log_not_ordered_cut(
-    errors_application_logs_full: list, traceback_dict: dict, iteration_patterns: list, started: str, compress_length: int = CONTEXT_SIZE // 2
+    errors_application_logs_full: list,
+    traceback_dict: dict,
+    iteration_patterns: list,
+    started: str,
+    compress_length: int = CONTEXT_SIZE // 2,
 ) -> tuple[str, bool]:
     """Helper function to compress to list of errors to log with errors by order
 
@@ -796,7 +810,9 @@ def compress_application_log_not_ordered_cut(
     line_to_pattern = {line: pattern for line, pattern, _ in errors_application_logs_full}
 
     if started == "JOB STARTED":
-        errors_application_logs_full_cutoff = remove_pre_cutoff_templates(errors_application_logs_full, 5, iteration_patterns)
+        errors_application_logs_full_cutoff = remove_pre_cutoff_templates(
+            errors_application_logs_full, 5, iteration_patterns
+        )
         errors_application_logs_full = errors_application_logs_full_cutoff.copy()
         if len(errors_application_logs_full_cutoff) == 0:
             return "", True
@@ -831,7 +847,9 @@ def compress_application_log_not_ordered_cut(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if (log, template) not in log_set and not check_if_iteration(log,template,iteration_patterns)
+                log
+                for log in logs
+                if (log, template) not in log_set and not check_if_iteration(log, template, iteration_patterns)
             ]
 
         log_full = []
@@ -848,7 +866,11 @@ def compress_application_log_not_ordered_cut(
 
 
 def compress_application_log_ordered_user_rec(
-    errors_application_logs_full: list, traceback_dict: dict, iteration_patterns: list, started: str, compress_length: int = CONTEXT_SIZE // 2
+    errors_application_logs_full: list,
+    traceback_dict: dict,
+    iteration_patterns: list,
+    started: str,
+    compress_length: int = CONTEXT_SIZE // 2,
 ) -> tuple[str, bool]:
     """Helper function to compress to list of errors to log with errors by order
 
@@ -901,7 +923,9 @@ def compress_application_log_ordered_user_rec(
         # Remove logs from the dictionary if they exist in log_set
         for template, logs in traceback_dict.items():
             traceback_dict[template] = [
-                log for log in logs if (log, template) not in log_set and not check_if_iteration(log,template,iteration_patterns)
+                log
+                for log in logs
+                if (log, template) not in log_set and not check_if_iteration(log, template, iteration_patterns)
             ]
 
         log_full = []
@@ -969,7 +993,7 @@ def check_if_iteration(text: str, pattern: str = "", iteration_patterns: list = 
     Returns:
         True or False
     """
-    if pattern != "" and len(iteration_patterns)>0:
+    if pattern != "" and len(iteration_patterns) > 0:
         if pattern in iteration_patterns:
             return True
 
@@ -1232,6 +1256,7 @@ def get_templating(tm_text: list) -> list:
     tm_text_cleaned = [convert_numbers_to_token(text) for text in tm_text_cleaned]
     return tm_text_cleaned
 
+
 def process_line_templating(line: str) -> str:
     """Apply all templating transformations to a single line"""
     line = replace_quoted_text_with_token(line)
@@ -1287,7 +1312,7 @@ def extract_attribution_explanation(text):
     attribution_match = re.search(r"Attribution:\s*(.*?)(?:\n|Explanation:|$)", text, re.DOTALL | re.IGNORECASE)
     explanation_match = re.search(r"Explanation:\s*(.*)", text, re.DOTALL | re.IGNORECASE)
 
-    attribution = attribution_match.group(1).strip().rstrip(',') if attribution_match else ""
+    attribution = attribution_match.group(1).strip().rstrip(",") if attribution_match else ""
     explanation = explanation_match.group(1).strip() if explanation_match else ""
 
     return {"attribution": attribution, "explanation": explanation}
@@ -1409,7 +1434,8 @@ def expand_context(original_lines, tuples_list, max_len=50000):
     # Return all collected lines with "\n"
     return "\n".join(result_lines)
 
-def return_lines_size(index_to_add,original_lines):
+
+def return_lines_size(index_to_add, original_lines):
     lines = [original_lines[i] for i in pd.unique(index_to_add)]
     return len("\n".join(lines))
 
@@ -1424,23 +1450,20 @@ def get_last_indices(data, pattern_lens):
         indices.extend(pattern_to_indices.get(pattern, [])[-n_rows:])
     return sorted(indices)
 
-def expand_context(original_lines, tuples_list, max_len=50000):
 
-    global_amount_per_pattern = int(
-        max_len / (0.000000000001 + len( pd.unique([error[1] for error in tuples_list])))
-    )
+def expand_context(original_lines, tuples_list, max_len=50000):
+    global_amount_per_pattern = int(max_len / (0.000000000001 + len(pd.unique([error[1] for error in tuples_list]))))
     amount_per_pattern = {}
     for log in tuples_list:
         amount_per_pattern[log[1]] = int(global_amount_per_pattern / len(log[0]))
 
-    errors_idx = get_last_indices(tuples_list, amount_per_pattern)#[item[2] for item in tuples_list]
-    index_to_add = get_last_indices(tuples_list, amount_per_pattern)#[item[2] for item in tuples_list]
+    errors_idx = get_last_indices(tuples_list, amount_per_pattern)  # [item[2] for item in tuples_list]
+    index_to_add = get_last_indices(tuples_list, amount_per_pattern)  # [item[2] for item in tuples_list]
 
     # Check if the total length of lines in tuples already exceeds max_len
     initial_lines = [line for line, _, _ in tuples_list]
     if sum(len(line) for line in initial_lines) > max_len:
         return "\n".join([original_lines[i] for i in sorted(errors_idx)])
-
 
     offset_idx = 1
     while True:
@@ -1449,11 +1472,12 @@ def expand_context(original_lines, tuples_list, max_len=50000):
                 index_to_add.append(i - offset_idx)
             if i + offset_idx < len(original_lines):
                 index_to_add.append(i + offset_idx)
-            if return_lines_size(index_to_add,original_lines)>max_len:
+            if return_lines_size(index_to_add, original_lines) > max_len:
                 return "\n".join([original_lines[i] for i in pd.unique(sorted(index_to_add))])
-        offset_idx+=1
+        offset_idx += 1
         if offset_idx >= 100:
             return "\n".join([original_lines[i] for i in pd.unique(sorted(index_to_add))])
+
 
 # Compile common dangerous patterns once
 _RE_SCRIPT_TAGS = re.compile(r"<\s*script[^>]*>.*?<\s*/\s*script\s*>", re.IGNORECASE | re.DOTALL)
@@ -1465,17 +1489,20 @@ _RE_TAGS_SELF_CLOSE = re.compile(r"<\s*(iframe|object|embed|link|meta)[^>]*\/\s*
 _RE_EVENT_ATTRS = re.compile(r'\s+on\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
 
 # Remove javascript:, vbscript:, data: URIs in href/src attributes
-_RE_JS_PROTOCOL = re.compile(r'(\s+(?:href|src)\s*=\s*)(["\']?)\s*(?:javascript:|vbscript:|data:)[^"\'>\s]*\2', re.IGNORECASE)
+_RE_JS_PROTOCOL = re.compile(
+    r'(\s+(?:href|src)\s*=\s*)(["\']?)\s*(?:javascript:|vbscript:|data:)[^"\'>\s]*\2', re.IGNORECASE
+)
 
 # Remove style attributes that contain expression() or behavior:url(...)
 _RE_DANGEROUS_STYLE = re.compile(r'\s+style\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
-_RE_CSS_EXPR = re.compile(r'expression\s*\(|behavior\s*:', re.IGNORECASE)
+_RE_CSS_EXPR = re.compile(r"expression\s*\(|behavior\s*:", re.IGNORECASE)
 
 # Remove inline JS like eval(...), new Function(...)
-_RE_JS_FUNCS = re.compile(r'eval\s*\(|new\s+Function\s*\(|setTimeout\s*\(|setInterval\s*\(', re.IGNORECASE)
+_RE_JS_FUNCS = re.compile(r"eval\s*\(|new\s+Function\s*\(|setTimeout\s*\(|setInterval\s*\(", re.IGNORECASE)
 
 # Remove <...> tags left behind optionally (if you want to keep plain text only)
-_RE_ANY_TAG = re.compile(r'<[^>]+>')
+_RE_ANY_TAG = re.compile(r"<[^>]+>")
+
 
 def sanitize_xss(text: str, remove_all_tags: bool = False) -> str:
     """Heuristic XSS filter using regexes.
@@ -1505,7 +1532,7 @@ def sanitize_xss(text: str, remove_all_tags: bool = False) -> str:
     s = _RE_EVENT_ATTRS.sub("", s)
 
     # strip href/src with dangerous protocols
-    s = _RE_JS_PROTOCOL.sub(r'\1\2#\2', s)  # replace with harmless '#' or remove URI
+    s = _RE_JS_PROTOCOL.sub(r"\1\2#\2", s)  # replace with harmless '#' or remove URI
     # alternatively: use r'\1\2\2' to remove the attribute entirely
 
     # remove style attributes that are dangerous
@@ -1530,4 +1557,3 @@ def sanitize_xss(text: str, remove_all_tags: bool = False) -> str:
 
     # You may want to unescape common safe entities, but usually escaping is safest.
     return s
-

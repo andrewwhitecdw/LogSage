@@ -19,12 +19,12 @@ BATCH_WIDTH = 1000
 BATCH_LLM_CALLS = 50
 NUMBER_LAST_LINES = -1
 
-DOMAIN_SIZE = 8 # Hopper, 4 Blackwell
+DOMAIN_SIZE = 8  # Hopper, 4 Blackwell
 ISOLATION_COUNT = 2
 
-#llm_model = "nvdev/meta/llama-3.1-70b-instruct"
+# llm_model = "nvdev/meta/llama-3.1-70b-instruct"
 llm_model = "nvdev/meta/llama-3.3-70b-instruct"
-#llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
+# llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
 
 ERROR_WORDS = [
     "nccl error",
@@ -105,11 +105,11 @@ BENIGN_WORDS = [
     "sbcast: error",
 ]
 
-#MINIMUM_ERRORS_BEGINNING = 10
-#MINIMUM_LINES = 100
-#FIRST_RATIO = 0.5
-#BEGINNING_RATION = 0.4
-#BEGINNING_MULTI = 2.5
+# MINIMUM_ERRORS_BEGINNING = 10
+# MINIMUM_LINES = 100
+# FIRST_RATIO = 0.5
+# BEGINNING_RATION = 0.4
+# BEGINNING_MULTI = 2.5
 
 JOB_STARTED_NOT_DICT = {
     "job started": "The errors happened, during the job training process",

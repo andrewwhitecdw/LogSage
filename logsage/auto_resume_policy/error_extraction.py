@@ -60,6 +60,7 @@ from logsage.auto_resume_policy.utils import (
 # setup uvicorn logger
 logger = logging.getLogger(__name__)
 
+
 def retry_operation(operation, max_retries=5) -> str | list[str]:
     """Helper function to retry batch operations with exponential backoff.
 
@@ -191,14 +192,14 @@ def create_drain_clusters(
     drain_config.masking_instructions = []
 
     model = TemplateMiner(config=drain_config)
-    #model = Drain()
+    # model = Drain()
 
     clusters = []
     for entry in tm_text:
-        #result = self.miner.add_log_message(message)
-        #cluster_id = result.get("cluster_id", 0) if isinstance(result, dict) else 0
+        # result = self.miner.add_log_message(message)
+        # cluster_id = result.get("cluster_id", 0) if isinstance(result, dict) else 0
         cluster = model.add_log_message(entry)
-        actual.append(cluster.get('template_mined', 0) if isinstance(cluster, dict) else 0)
+        actual.append(cluster.get("template_mined", 0) if isinstance(cluster, dict) else 0)
         clusters.append(cluster.get("cluster_id", 0) if isinstance(cluster, dict) else "")
 
     tm_text = get_texts_for_first_unique_cluster(tm_text, clusters)  # get_longest_texts_per_cluster(tm_text, clusters)
@@ -239,6 +240,7 @@ def create_drain_clusters(
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
 
+
 def process_entry(entry):
     """Worker function for Drain3 clustering in a subprocess"""
     local_config = TemplateMinerConfig()
@@ -250,7 +252,7 @@ def process_entry(entry):
 
     model = TemplateMiner(config=local_config)
     cluster = model.add_log_message(entry)
-    template = cluster.get('template_mined', "") if isinstance(cluster, dict) else ""
+    template = cluster.get("template_mined", "") if isinstance(cluster, dict) else ""
     cluster_id = cluster.get("cluster_id", 0) if isinstance(cluster, dict) else 0
     return template, cluster_id
 
@@ -282,6 +284,7 @@ def create_clusters_without_drain(
         tm_text_pattern_original.append(dict_text_pattern_long[tm_text_original[i]])
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
+
 
 def return_relevant_lines(errors_list: list, stacktrace_lines: list) -> list:
     """Helper function to return the relevant stacktraces
@@ -381,7 +384,7 @@ def return_application_errors(
     Returns:
         Errors log lines with dict of stacktraces
     """
-    if NUMBER_LAST_LINES>-1:
+    if NUMBER_LAST_LINES > -1:
         tm_text = tm_text[-NUMBER_LAST_LINES:]
 
     tm_text = [text.rstrip("\n") for text in tm_text]
@@ -546,7 +549,7 @@ def return_application_errors(
             tm_text_llm, tm_text_llm_pattern, max_batch_length=BATCH_WIDTH
         )
 
-        print("number of LLM batches: ",len(batch_list))
+        print("number of LLM batches: ", len(batch_list))
 
         prompt = ChatPromptTemplate.from_template(template_app_error_extraction)
 
@@ -628,7 +631,7 @@ def return_application_errors(
             application_errors_list_iteration=[],
             traceback_dict=[],
             training_started="no",
-            iteration_patterns=[]
+            iteration_patterns=[],
         )
     errors_list_pattern = [dict_text_pattern_long[errors_list_unique[i]] for i in range(len(errors_list_unique))]
 
@@ -681,34 +684,38 @@ def return_application_errors(
     logger.info("Error extraction ended")
 
     if "yes" in error_flag:
-
         filtered_text = expand_context(tm_text_original, unified_errors_list, max_len=CONTEXT_SIZE)
 
         filtered_text = "\n".join(
-            line for line in filtered_text.split("\n")
+            line
+            for line in filtered_text.split("\n")
             if not ("slurmstepd" in line and "CANCELLED AT" in line and "DUE TO NODE FAILURE" not in line)
         )[-CONTEXT_SIZE:]
         crash_flag = check_crash(llm, filtered_text)
 
-        slurmstepd_errors = [item[0] for item in unified_errors_list if "slurmstepd" in item[0] and ("CANCELLED AT" not in item[0] or "DUE TO NODE FAILURE" in item[0])]
-        if len(slurmstepd_errors)>0:
-            crash_flag = 'yes'
-        if crash_flag == 'yes':
-            status = 'crash yes'
+        slurmstepd_errors = [
+            item[0]
+            for item in unified_errors_list
+            if "slurmstepd" in item[0] and ("CANCELLED AT" not in item[0] or "DUE TO NODE FAILURE" in item[0])
+        ]
+        if len(slurmstepd_errors) > 0:
+            crash_flag = "yes"
+        if crash_flag == "yes":
+            status = "crash yes"
         else:
-            status = 'errors yes crash no'
+            status = "errors yes crash no"
     else:
-        crash_flag = 'no'
-        status = 'errors no'
+        crash_flag = "no"
+        status = "errors no"
 
     logger.info("Error extraction ended")
 
-    if 'yes' in finished:
-        status = 'finished'
+    if "yes" in finished:
+        status = "finished"
 
-    print("STATUS: ",status)
+    print("STATUS: ", status)
 
-    if "yes" not in finished and "yes" in error_flag and 'yes' in crash_flag:
+    if "yes" not in finished and "yes" in error_flag and "yes" in crash_flag:
         return ApplicationData(
             application_errors_list_full=unified_errors_list,
             application_errors_list_unique=errors_list_unique,
@@ -717,7 +724,7 @@ def return_application_errors(
             application_errors_list_iteration=unified_errors_iteration,
             traceback_dict=traceback_dict,
             training_started=training_started,
-            iteration_patterns=tm_text_iteration_pattern_verify
+            iteration_patterns=tm_text_iteration_pattern_verify,
         )
 
     return ApplicationData(
@@ -728,8 +735,9 @@ def return_application_errors(
         application_errors_list_iteration=unified_errors_iteration,
         traceback_dict=traceback_dict,
         training_started=training_started,
-        iteration_patterns=tm_text_iteration_pattern_verify
+        iteration_patterns=tm_text_iteration_pattern_verify,
     )
+
 
 def check_crash(llm: ChatNVIDIA, application_log: str) -> str:
     """Function uses LLM to decide if the errors are real errors

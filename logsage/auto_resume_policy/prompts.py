@@ -645,5 +645,3 @@ Do not add any additional information, headers, or footers.
 
 Your answer must be exactly 'yes' or 'no'.
 """
-
-

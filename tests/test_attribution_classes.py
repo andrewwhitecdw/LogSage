@@ -140,7 +140,7 @@ class TestApplicationData:
             "application_errors_list_iteration": [("error1", 1), ("error2", 2)],
             "traceback_dict": {"error1": "traceback1"},
             "training_started": "yes",
-            "iteration_patterns": []
+            "iteration_patterns": [],
         }
 
         app_data = ApplicationData(**test_data)
