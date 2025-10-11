@@ -67,6 +67,7 @@ class ApplicationData:
         traceback_dict: dict,
         training_started: str,
         iteration_patterns: list,
+        checkpoint_saved= bool,
     ):
         self.application_errors_list_full = application_errors_list_full
         self.application_errors_list_unique = application_errors_list_unique
@@ -76,6 +77,7 @@ class ApplicationData:
         self.traceback_dict = traceback_dict
         self.training_started = training_started
         self.iteration_patterns = iteration_patterns
+        self.checkpoint_saved = checkpoint_saved
 
 
 class ErrorAttribution(BaseModel):

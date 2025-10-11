@@ -29,10 +29,12 @@ from logsage.auto_resume_policy.consts import (
     BATCH_LLM_CALLS,
     BATCH_WIDTH,
     CONTEXT_SIZE,
+    ERROR_STEMS,
     LLM_ENDPOINT_FAILED,
     NUMBER_LAST_LINES,
 )
 from logsage.auto_resume_policy.prompts import (
+    template_app_checkpointing,
     template_app_error_extraction,
     template_app_error_extraction_validation,  # .
     template_app_iteration,
@@ -41,6 +43,7 @@ from logsage.auto_resume_policy.prompts import (
 )
 from logsage.auto_resume_policy.utils import (
     add_spaces_around_punctuation,
+    check_checkpoint,
     check_finished,
     check_if_iteration,
     compress_application_log,
@@ -211,6 +214,9 @@ def create_drain_clusters(
     tm_text_cleaned = get_templating(tm_text)
     tm_text_pattern = tm_text_cleaned.copy()
 
+    tm_text_cleaned_original = get_templating(tm_text_original)
+    tm_text_pattern_original = tm_text_cleaned_original.copy()
+
     seen = set()
     new_text_list = []
     new_pattern_list = []
@@ -226,17 +232,17 @@ def create_drain_clusters(
     tm_text_pattern = new_pattern_list
     error_full = tm_text.copy()
 
-    tm_text_short = [text[:BATCH_WIDTH] for text in tm_text]
-    dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern, strict=False))
-    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
+    tm_text_short_original = [text[:BATCH_WIDTH] for text in tm_text_original]
+    dict_text_pattern = dict(zip(tm_text_short_original, tm_text_pattern_original, strict=False))
+    dict_text_pattern_long = dict(zip(tm_text_original, tm_text_pattern_original, strict=False))
 
     cluster_template_dict = {}
     for i in range(len(tm_text_cleaned)):
         cluster_template_dict[unique_clusters[i]] = tm_text_cleaned[i]
 
-    tm_text_pattern_original = []
-    for i in range(len(tm_text_original)):
-        tm_text_pattern_original.append(cluster_template_dict[clusters[i]])
+    #tm_text_pattern_original = []
+    #for i in range(len(tm_text_original)):
+    #    tm_text_pattern_original.append(cluster_template_dict[clusters[i]])
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
 
@@ -424,6 +430,26 @@ def return_application_errors(
     tm_text = tm_text_iteration
     tm_text_original = tm_text.copy()
 
+
+
+    def line_has_error_word(line: str) -> bool:
+        """Return True if any token in the line starts with an error stem."""
+        pattern = re.compile(r'^\s*\d+(?:\.\d+)?\s*/\s*\d+(?:\.\d+)?\s*$')
+        if bool(pattern.match(line)):
+            return True
+        for word in line.lower().split():
+            for stem in ERROR_STEMS:
+                if word.startswith(stem):
+                    return True
+        return False
+
+    tm_text_tmp = []
+    for i, line in enumerate(tm_text):
+        if line_has_error_word(line):
+            tm_text_tmp.append(line)
+    tm_text = tm_text_tmp
+
+
     # Create templates to "unique" logs
     tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long = (
         create_drain_clusters(tm_text, tm_text_original)
@@ -494,6 +520,23 @@ def return_application_errors(
         tm_text_short = [text[:BATCH_WIDTH] for text in tm_text]
         dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern, strict=False))
         dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
+
+    checkpointing_lines = [line for line in tm_text if 'checkpoint' in line]
+    checkpointing_patterns = [pattern for i, pattern in enumerate(tm_text_pattern) if 'checkpoint' in tm_text[i]]
+
+    checkpointing_lines = checkpointing_lines[-BATCH_LLM_CALLS:]
+    checkpointing_patterns = checkpointing_patterns[-BATCH_LLM_CALLS:]
+
+    prompt_checkpointing = ChatPromptTemplate.from_template(template_app_checkpointing)
+
+    application_llm_checkpointing = {"question": RunnablePassthrough()} | prompt_checkpointing | llm | StrOutputParser()
+
+    # First error extraction
+    checkpointing_answer_list = retry_operation(lambda: application_llm_checkpointing.batch(checkpointing_lines))
+
+    checkpointing_lines_verified = [checkpointing_lines[i] for i in range(len(checkpointing_lines)) if checkpointing_answer_list[i]=='yes']
+    checkpointing_patterns_verified = [checkpointing_patterns[i] for i in range(len(checkpointing_patterns)) if
+                                    checkpointing_answer_list[i] == 'yes']
 
     logger.info(f"Number of unique lines {len(tm_text)}")
     logger.info(f"Number of lines in cache {cache_dict.length()}")
@@ -632,6 +675,7 @@ def return_application_errors(
             traceback_dict=[],
             training_started="no",
             iteration_patterns=[],
+            checkpoint_saved="",
         )
     errors_list_pattern = [dict_text_pattern_long[errors_list_unique[i]] for i in range(len(errors_list_unique))]
 
@@ -655,8 +699,10 @@ def return_application_errors(
 
     error_flag = check_real_error(llm, unified_errors_list)
 
-    app_log_full = "\n\n".join(tm_text)
+    app_log_full = "\n\n".join(tm_text_original)
     finished = check_finished(app_log_full)
+
+    checkpoint_saved = check_checkpoint(app_log_full) or len(checkpointing_lines_verified)>0
 
     # Add all the logs that are an indication for iteration
     unified_errors_iteration = unified_errors_list.copy()
@@ -675,8 +721,32 @@ def return_application_errors(
 
     logger.info("Job status: " + training_started)
 
-    unified_errors_list = sorted(unified_errors_list, key=lambda x: x[2])
-    unified_errors_iteration = sorted(unified_errors_iteration, key=lambda x: x[2])
+    unified_errors_cp = []
+    unified_errors_iteration_cp = []
+    last_cp_idx = -1
+    for i, text in enumerate(tm_text_original):
+
+        pattern = replace_quoted_text_with_token(text)
+        pattern = add_spaces_around_punctuation(pattern)
+        pattern = convert_hex_to_special_token(pattern)
+        pattern = convert_long_words_to_special_token(pattern)
+        pattern = convert_numbers_to_token(pattern)
+
+        if pattern in checkpointing_patterns_verified:
+            last_cp_idx = i
+
+    list_pattern_before_cp = [pattern for i, pattern in enumerate(tm_text_pattern_original) if i < last_cp_idx]
+
+    for error in unified_errors_iteration:
+        if last_cp_idx == -1 or (error[2] > last_cp_idx and error[1] not in list_pattern_before_cp):
+            unified_errors_iteration_cp.append((error[0], error[1], error[2]))
+
+    for error in unified_errors_list:
+        if last_cp_idx == -1 or (error[2] > last_cp_idx and error[1] not in list_pattern_before_cp):
+            unified_errors_cp.append((error[0], error[1], error[2]))
+
+    unified_errors_list = sorted(unified_errors_cp, key=lambda x: x[2])
+    unified_errors_iteration = sorted(unified_errors_iteration_cp, key=lambda x: x[2])
 
     # Add traceback
     traceback_dict = return_stacktrace(unified_errors_list, last_iteration_i, tm_text_original)
@@ -725,6 +795,7 @@ def return_application_errors(
             traceback_dict=traceback_dict,
             training_started=training_started,
             iteration_patterns=tm_text_iteration_pattern_verify,
+            checkpoint_saved=checkpoint_saved,
         )
 
     return ApplicationData(
@@ -736,6 +807,7 @@ def return_application_errors(
         traceback_dict=traceback_dict,
         training_started=training_started,
         iteration_patterns=tm_text_iteration_pattern_verify,
+        checkpoint_saved=checkpoint_saved,
     )
 
 

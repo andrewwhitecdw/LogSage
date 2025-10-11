@@ -228,7 +228,7 @@ Guidelines for Policy Suggestion:
 12. Errors from multiple nodes or ranks have higher importance than single-node errors.
 13. NCCL timeouts are lower priority than other errors, but still suggest "RESTART THE JOB IMMEDIATELY".
 14. NCCL watchdog errors are lower priority than others, but still suggest "RESTART THE JOB IMMEDIATELY".
-15. If errors indicate insufficient GPU, CPU, or disk resources, suggest "NOT RESTART THE JOB IMMEDIATELY".
+15. If issues indicate Insufficient GPU, CPU, or disk resources in a single GPU — Suggest to RESTART THE JOB IMMEDIATELY because it maybe be an infrastructure issue.
 16. If errors indicate a race condition or resource busy state, suggest "RESTART THE JOB IMMEDIATELY".
 17. If errors are related to data loading exhaustion, suggest "RESTART THE JOB IMMEDIATELY".
 18. Watchdog collective operation timeouts have lower importance, but still suggest "RESTART THE JOB IMMEDIATELY".
@@ -242,6 +242,7 @@ Guidelines for Policy Suggestion:
 26. If any error indicates a node failure (e.g., node crash, node offline, lost connection to node) treat it as an ambiguous case — not a terminal error and low severity — and suggest "RESTART THE JOB IMMEDIATELY."
 27. Aborted alone is not an indication for terminal issue.
 """
+# 15. If errors indicate insufficient GPU, CPU, or disk resources, suggest "NOT RESTART THE JOB IMMEDIATELY".
 
 template_policy_instructions_training_started_cut = """
 You are an expert on application logs. You will receive errors related to a job running across multiple nodes.
@@ -267,7 +268,7 @@ Instructions for Policy Suggestion:
 11. If you identify a segmentation fault or "address not mapped" error, suggest "RESTART THE JOB IMMEDIATELY".
 12. NCCL timeout errors have lower importance than other errors, but still suggest "RESTART THE JOB IMMEDIATELY".
 13. NCCL watchdog errors have lower importance than other errors, but still suggest "RESTART THE JOB IMMEDIATELY".
-14. If issues indicate insufficient GPU, CPU, or disk resources, suggest "NOT RESTART THE JOB IMMEDIATELY".
+14. If issues indicate Insufficient GPU resources in a single GPU — Suggest to RESTART THE JOB IMMEDIATELY because it maybe be an infrastructure issue.
 15. If issues are caused by a race condition or resource busy state, suggest "RESTART THE JOB IMMEDIATELY".
 16. If issues are related to data loading exhaustion, suggest "RESTART THE JOB IMMEDIATELY".
 17. Watchdog collective operation timeouts have lower importance but still suggest "RESTART THE JOB IMMEDIATELY".
@@ -539,28 +540,30 @@ Instructions for suggesting whether to not restart a job immediately:
 2. Configuration issues with missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 3. Issues with missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 4. Coding or programming issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
-5. Insufficient GPU, CPU, or disk resources — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+5. Insufficient GPU, CiPU, or disk resources — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 6. Storage persistent issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 7. Issues with saving checkpoints into the directory — Suggest to NOT RESTART THE JOB IMMEDIATELY, as restarting may not resolve the error.
 8. GPU initialization issues from many ranks — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 9. Permission denied or unauthorized issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
-10. User intervention required to fix the issue — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-11. Multiple nodes reporting hardware errors that are likely caused by code issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+10. Terminal data corruption that restarting won't resolve — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+11. Data missing — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+12. User intervention required to fix the issue — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+13. Multiple nodes reporting hardware errors that are likely caused by code issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 """
 suggest_not_restart_started = """
 Instructions for suggesting whether to not restart a job immediately:
 
 1. Configuration issues with communication, model, or missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-2. Insufficient GPU, CPU, or disk resources — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+2. Insufficient GPU resources in a single GPU — Suggest to RESTART THE JOB IMMEDIATELY because it maybe be an infrastructure issue.
 3. Issues with missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 4. Coding or programming issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 5. Checkpointing didn't occur and restarting will not resolve the issue — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 6. Issues with saving checkpoints into the directory — Suggest to NOT RESTART THE JOB IMMEDIATELY, as restarting may not fix the error.
-7. Terminal data corruption that restarting won't resolve — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-8. Data missing — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-9. Permission denied or unauthorized issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
-10. Multiple nodes reporting hardware issues likely caused by code issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+7. Permission denied or unauthorized issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
+8. Multiple nodes reporting hardware issues likely caused by code issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 """
+# 2. Insufficient GPU, CPU, or disk resources — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+
 suggest_restart_not_started = """
 Instructions for suggesting whether to not restart a job immediately:
 
@@ -645,3 +648,5 @@ Do not add any additional information, headers, or footers.
 
 Your answer must be exactly 'yes' or 'no'.
 """
+
+

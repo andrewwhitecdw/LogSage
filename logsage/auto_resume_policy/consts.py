@@ -22,33 +22,21 @@ NUMBER_LAST_LINES = -1
 DOMAIN_SIZE = 8  # Hopper, 4 Blackwell
 ISOLATION_COUNT = 2
 
-# llm_model = "nvdev/meta/llama-3.1-70b-instruct"
-llm_model = "nvdev/meta/llama-3.3-70b-instruct"
+llm_model = "nvdev/meta/llama-3.1-70b-instruct"
+# llm_model = "nvdev/meta/llama-3.3-70b-instruct"
 # llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
 
 ERROR_WORDS = [
-    "nccl error",
-    "not compatible",
     "what():",
     "nvonly",
-    "broken pipe",
-    "connection reset",
-    "connection closed",
     "ibv_modify_qp",
-    "error:",
-    "error(",
-    "exception(",
     "nccl warn",
     "net/ib",
     "net/ofi",
-    "exception:",
     "nccl watchdog",
     "slurmstepd",
-    "[f",
-    "[e",
     "cuda failure",
     "segmentation fault",
-    "connect:",
     "userbuffers.cu",
     "pushrecv",
 ]
@@ -56,18 +44,26 @@ ERROR_WORDS = [
 HARDWARE_WORDS = [
     "uncorrectable ECC error encountered",
     "CUDA error: unknown error",
-    "GPU is lost"  # ,"Got completion from peer",
+    "GPU is lost",
     "CUDA error: unspecified launch failure",
     "ibv_modify_qp failed with error No data available",
-    "ibv_modify_qp failed with error Invalid argument",
     "ibv_open_device failed",
-    "Error: Invalid receiver queue pair number",
     "NET/IB : Unable to open device",
     "Failed to initialize rdma protocol",
-    "CUDA error: device-side assert triggered",
     "NET/IB : Got async event : local catastrophic error",
     "NVML: Failed to get usage(999): Unknown Error",
 ]
+
+ERROR_STEMS = {
+        "err", "fail", "exception", "abort", "critical", "panic", "death", "close",
+        "crash", "fault", "oops", "assert", "corrupt", "invalid", "illegal",
+        "out", "un", "over", "bug", "fix", "broken", "break", "hang", "hung", "stuck", "halt",
+        "stop", "term", "dis", "mis", "wrong", "issue", "problem", "down", "glitch", "bottleneck",
+        "flaky", "de", "drop", "oom", "hardware", "kernel", "null", "access", "permission", "connection", "network",
+        "ex", "quota", "bad", "config", "inconsistent", "loss", "fatal",
+        "dead", "lock", "leak", "no", "na", "slow", "delay", "block", "re", "pause", "froze", "freeze",
+        "back", "off", "stale", "exit", "lost", "damage", "mal", "warn", "forbid", "broke", "in", "kill", 'checkpoint'
+    }
 
 NOT_HARDWARE_WORDS = [
     "Watchdog caught collective operation timeout: WorkNCCL",
@@ -75,19 +71,15 @@ NOT_HARDWARE_WORDS = [
     "srun: error:",
     "slurmstepd: error:",
     "DUE TO NODE FAILURE, SEE SLURMCTLD",
+    "avoid data inconsistency, we are taking the entire process down",
+    "Due to the asynchronous nature of CUDA kernels, subsequent GPU operations might run on corrupted/incomplete data",
 ]
 
 BENIGN_WORDS = [
     'raise SignalException(f"Process',
-    "The autoscaler failed with the following error",
     "srun: error:",
-    "Accept failed Resource temporarily unavailable",
     "Could not receive type from localRank",
-    "imaginaire/utils/callback",
-    "Ocean not installed",
-    "avoid data inconsistency, we are taking the entire process down",
-    "Failed to save config to",
-    "Due to the asynchronous nature of CUDA kernels, subsequent GPU operations might run on corrupted/incomplete data",
+    "Accept failed Resource temporarily unavailable",
     "Failed to execute operation Close from rank",
     "Accept failed Success",
     "srun returned status",
@@ -104,12 +96,6 @@ BENIGN_WORDS = [
     "Exited with exit code",
     "sbcast: error",
 ]
-
-# MINIMUM_ERRORS_BEGINNING = 10
-# MINIMUM_LINES = 100
-# FIRST_RATIO = 0.5
-# BEGINNING_RATION = 0.4
-# BEGINNING_MULTI = 2.5
 
 JOB_STARTED_NOT_DICT = {
     "job started": "The errors happened, during the job training process",

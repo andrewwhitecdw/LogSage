@@ -169,8 +169,8 @@ def get_errors_attribution_from_attribution_id(
         logger.info(f"Analyzing attribution ID: {attribution_request.attribution_id}")
         error_attribution = get_attribution_from_attribution_id(llm, attribution_request.attribution_id)
 
-        if not error_attribution.attribution:
-            error_attribution.attribution = "Error in LLM endpoint"
+        if not error_attribution.auto_resume:
+            error_attribution.auto_resume = "Error in LLM endpoint"
 
         return error_attribution
     except Exception as e:

@@ -1069,6 +1069,23 @@ def check_finished(app_log_full: str) -> str:
         return "yes - yotta Finished"
     return "no"
 
+def check_checkpoint(text: str) -> bool:
+    """Helper function to check if the line is checkpoint signatures
+
+    Args:
+        text: log line
+
+    Returns:
+        True or False
+    """
+    text_lower = text.lower()
+
+    if 'zero checkpoint saved' in text_lower or \
+            'successfully saved checkpoint from iteration' in text_lower or \
+            'time spent on checkpoint saving' in text_lower or 'saved checkpoint (' in text_lower or \
+            'saved checkpoint (remote)' in text_lower:
+        return True
+    return False
 
 def remove_not_errors(errors_list: list) -> list:
     """Helper function to remain logs that are errors
@@ -1316,124 +1333,6 @@ def extract_attribution_explanation(text):
     explanation = explanation_match.group(1).strip() if explanation_match else ""
 
     return {"attribution": attribution, "explanation": explanation}
-
-
-def expand_context(original_lines, matches, target_len=50000):
-    # Get initial indices
-    indices = set(idx for _, _, idx in matches)
-
-    # If already too large, return only the error lines
-    if len(indices) >= target_len:
-        error_lines = [original_lines[i] for i in sorted(indices)]
-        return "\n".join(error_lines)
-
-    prev_len = 0
-
-    # Iteratively expand until we exceed target length
-    while True:
-        expanded = set()
-        for i in indices:
-            if i > 0:
-                expanded.add(i - 1)
-            if i < len(original_lines) - 1:
-                expanded.add(i + 1)
-        indices |= expanded
-        if len(indices) >= target_len or len(indices) == prev_len:
-            break
-        prev_len = len(indices)
-
-    selected_lines = [original_lines[i] for i in sorted(indices)]
-    return "\n".join(selected_lines)
-
-
-def expand_context(original_lines, matches, target_len=50000):
-    # Start with indices from matches
-    indices = set(idx for _, _, idx in matches)
-
-    # Convert initial indices to text and check length
-    selected_lines = [original_lines[i] for i in sorted(indices)]
-    current_len = len("\n".join(selected_lines))
-
-    if current_len >= target_len:
-        return "\n".join(selected_lines)
-
-    # Sort matches by index to expand from the last match
-    sorted_matches = sorted(matches, key=lambda x: x[2])
-
-    # Iterative expansion from last match
-    while current_len < target_len:
-        new_indices = set()
-        # Expand starting from the last match
-        for _, _, idx in reversed(sorted_matches):
-            # Add line before
-            if idx > 0 and (idx - 1) not in indices:
-                new_indices.add(idx - 1)
-                temp_lines = [original_lines[i] for i in sorted(indices | new_indices)]
-                if len("\n".join(temp_lines)) >= target_len:
-                    indices |= new_indices
-                    return "\n".join([original_lines[i] for i in sorted(indices)])
-            # Add line after
-            if idx < len(original_lines) - 1 and (idx + 1) not in indices:
-                new_indices.add(idx + 1)
-                temp_lines = [original_lines[i] for i in sorted(indices | new_indices)]
-                if len("\n".join(temp_lines)) >= target_len:
-                    indices |= new_indices
-                    return "\n".join([original_lines[i] for i in sorted(indices)])
-        if not new_indices:
-            break  # no more lines to expand
-        indices |= new_indices
-        selected_lines = [original_lines[i] for i in sorted(indices)]
-        current_len = len("\n".join(selected_lines))
-
-    return "\n".join(selected_lines)
-
-
-def expand_context(original_lines, tuples_list, max_len=50000):
-    # Check if the total length of lines in tuples already exceeds max_len
-    initial_lines = [line for line, _, _ in tuples_list]
-    if sum(len(line) for line in initial_lines) > max_len:
-        return "\n".join(initial_lines)
-
-    expanded_indices = set()
-    result_lines = []
-
-    # Start from the last tuple in the list
-    for _, _, idx in reversed(tuples_list):
-        # Start with the current index
-        indices_to_add = [idx]
-        offset = 1
-
-        while True:
-            added_any = False
-            for i in [idx - offset, idx + offset]:
-                if 0 <= i < len(original_lines) and i not in indices_to_add:
-                    indices_to_add.append(i)
-                    added_any = True
-
-            # Check length after adding each batch
-            current_text = "\n".join(original_lines[i] for i in sorted(indices_to_add))
-            if len(current_text) > max_len:
-                # Only take lines up to exceeding the limit
-                truncated_text = ""
-                for i in sorted(indices_to_add):
-                    if len(truncated_text) + len(original_lines[i]) + 1 > max_len:
-                        break
-                    truncated_text += original_lines[i] + "\n"
-                return truncated_text.rstrip("\n")
-
-            if not added_any:
-                break  # No more lines to add
-            offset += 1
-
-        # Add lines for this tuple if not already added
-        for i in sorted(indices_to_add):
-            if i not in expanded_indices:
-                result_lines.append(original_lines[i])
-                expanded_indices.add(i)
-
-    # Return all collected lines with "\n"
-    return "\n".join(result_lines)
-
 
 def return_lines_size(index_to_add, original_lines):
     lines = [original_lines[i] for i in pd.unique(index_to_add)]
