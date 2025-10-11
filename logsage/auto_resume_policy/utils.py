@@ -1069,6 +1069,7 @@ def check_finished(app_log_full: str) -> str:
         return "yes - yotta Finished"
     return "no"
 
+
 def check_checkpoint(text: str) -> bool:
     """Helper function to check if the line is checkpoint signatures
 
@@ -1080,12 +1081,16 @@ def check_checkpoint(text: str) -> bool:
     """
     text_lower = text.lower()
 
-    if 'zero checkpoint saved' in text_lower or \
-            'successfully saved checkpoint from iteration' in text_lower or \
-            'time spent on checkpoint saving' in text_lower or 'saved checkpoint (' in text_lower or \
-            'saved checkpoint (remote)' in text_lower:
+    if (
+        "zero checkpoint saved" in text_lower
+        or "successfully saved checkpoint from iteration" in text_lower
+        or "time spent on checkpoint saving" in text_lower
+        or "saved checkpoint (" in text_lower
+        or "saved checkpoint (remote)" in text_lower
+    ):
         return True
     return False
+
 
 def remove_not_errors(errors_list: list) -> list:
     """Helper function to remain logs that are errors
@@ -1333,6 +1338,7 @@ def extract_attribution_explanation(text):
     explanation = explanation_match.group(1).strip() if explanation_match else ""
 
     return {"attribution": attribution, "explanation": explanation}
+
 
 def return_lines_size(index_to_add, original_lines):
     lines = [original_lines[i] for i in pd.unique(index_to_add)]
