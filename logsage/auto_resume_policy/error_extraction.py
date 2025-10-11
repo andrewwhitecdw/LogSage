@@ -454,9 +454,6 @@ def return_application_errors(
 
     tm_text_iteration_check = [tm_text[i] for i in range(len(tm_text)) if "<NUMBER> / <NUMBER>" in tm_text_pattern[i]]
 
-    print("iteration lines check: ", len(tm_text_iteration_check))
-    print(tm_text_iteration_check)
-
     tm_text_iteration_pattern_check = [
         tm_text_pattern[i] for i in range(len(tm_text_pattern)) if "<NUMBER> / <NUMBER>" in tm_text_pattern[i]
     ]
@@ -491,10 +488,6 @@ def return_application_errors(
     for i, iteration_answer in enumerate(iteration_answer_list):
         if iteration_answer == "yes":
             tm_text_iteration_verify.append(tm_text_iteration_check[i])
-
-    print("iteration lines verify: ", len(tm_text_iteration_verify))
-    for iteration_i in tm_text_iteration_verify:
-        print(iteration_i)
 
     tm_text_iteration_pattern = []
     tm_text_iteration = []
