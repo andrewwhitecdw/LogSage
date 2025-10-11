@@ -523,7 +523,10 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_errors_found(self):
         """Test when the log contains errors - identifies all the errors"""
-        fake_llm = FakeListLLM(batch_responses=[['no','no'], ["yes"], ["yes", "yes", "yes", "yes", "yes", "yes", "yes", "yes"]], invoke_response=["yes"])
+        fake_llm = FakeListLLM(
+            batch_responses=[["no", "no"], ["yes"], ["yes", "yes", "yes", "yes", "yes", "yes", "yes", "yes"]],
+            invoke_response=["yes"],
+        )
 
         cache_dict = LRUCache(1_000_000)
         log_lines = [
@@ -955,7 +958,7 @@ networking: 80'""",
         append_logs(uuid.attribution_id, app_logs)
 
         fake_llm = FakeListLLM(
-            batch_responses=[["yes"],["yes","yes"],["20", "20"]],
+            batch_responses=[["yes"], ["yes", "yes"], ["20", "20"]],
             invoke_response=[
                 """yes""",
                 """yes""",
@@ -1014,7 +1017,7 @@ networking: 80'""",
             batch_responses=[
                 ["yes"],
                 ["yes", "yes", "yes"],
-                [20,20,20],
+                [20, 20, 20],
                 [
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
