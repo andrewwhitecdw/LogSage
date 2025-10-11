@@ -523,7 +523,7 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_errors_found(self):
         """Test when the log contains errors - identifies all the errors"""
-        fake_llm = FakeListLLM(batch_responses=[["yes"], ["yes", "yes"]], invoke_response=["yes"])
+        fake_llm = FakeListLLM(batch_responses=[['no','no'], ["yes"], ["yes", "yes", "yes", "yes", "yes", "yes", "yes", "yes"]], invoke_response=["yes"])
 
         cache_dict = LRUCache(1_000_000)
         log_lines = [
@@ -572,7 +572,7 @@ class TestLLMOutput(unittest.TestCase):
 
     def test_hardware(self):
         """Test the ambiguous hardware lines"""
-        fake_llm = FakeListLLM(batch_responses=[["80", "80", "80", "80", "80"]], invoke_response=["""80"""])
+        fake_llm = FakeListLLM(batch_responses=[["80", "80", "80", "80"]], invoke_response=["""80"""])
 
         log_lines = [
             "153: [rank153]: AssertionError: Rank 153: found NaN in local grad norm in backward pass before data-parallel communication collective. Device: 1, node: cw-dfw-h100-004-198-003",
@@ -773,7 +773,9 @@ class TestLLMOutput(unittest.TestCase):
         """Test e2e a restart case - jobid: 1520670"""
         fake_llm = FakeListLLM(
             batch_responses=[
-                ["no", "no", "no"],
+                ["yes"],
+                ["yes", "yes", "yes"],
+                [20, 20, 20],
                 [
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
@@ -820,7 +822,7 @@ networking: 80'""",
         result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
-        self.assertEqual(len(result.application_errors_unique) == 5, True)
+        self.assertEqual(len(result.application_errors_unique) == 6, True)
 
     def test_e2e_not_errors(self):
         """Test e2e a log without errors - return 'Errors not found' as attribution"""
@@ -885,7 +887,7 @@ networking: 80'""",
             append_logs(uuid.attribution_id, app_logs)
 
         fake_llm = FakeListLLM(
-            batch_responses=[["yes"], ["yes", "yes", "yes"]],
+            batch_responses=[["yes"], ["yes", "yes", "yes", "yes", "yes", "yes", "yes"]],
             invoke_response=[
                 """yes""",
                 """yes""",
@@ -953,7 +955,7 @@ networking: 80'""",
         append_logs(uuid.attribution_id, app_logs)
 
         fake_llm = FakeListLLM(
-            batch_responses=[["20", "20"]],
+            batch_responses=[["yes"],["yes","yes"],["20", "20"]],
             invoke_response=[
                 """yes""",
                 """yes""",
@@ -1010,7 +1012,9 @@ networking: 80'""",
 
         fake_llm = FakeListLLM(
             batch_responses=[
-                ["no", "no", "no"],
+                ["yes"],
+                ["yes", "yes", "yes"],
+                [20,20,20],
                 [
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
@@ -1042,7 +1046,7 @@ networking: 80'""",
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
-        self.assertEqual(len(result.application_errors_unique) == 5, True)
+        self.assertEqual(len(result.application_errors_unique) == 6, True)
         self.assertEqual("1", result.job_id)
 
     def test_attribution_uuid_e2e_not_errors(self):
@@ -1099,7 +1103,9 @@ networking: 80'""",
 
         fake_llm = FakeListLLM(
             batch_responses=[
-                ["no", "no", "no"],
+                ["yes"],
+                ["yes", "yes", "yes"],
+                [20, 20, 20],
                 [
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
@@ -1134,7 +1140,7 @@ networking: 80'""",
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
-        self.assertEqual(len(result.application_errors_unique) == 5, True)
+        self.assertEqual(len(result.application_errors_unique) == 6, True)
         self.assertEqual("1", result.job_id)
 
         jobid = "2"
@@ -1163,7 +1169,9 @@ networking: 80'""",
 
         fake_llm = FakeListLLM(
             batch_responses=[
-                ["no", "no", "no"],
+                ["yes"],
+                ["yes", "yes", "yes"],
+                [20, 20, 20],
                 [
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
@@ -1195,7 +1203,7 @@ networking: 80'""",
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
-        self.assertEqual(len(result.application_errors_unique) == 5, True)
+        self.assertEqual(len(result.application_errors_unique) == 6, True)
         self.assertEqual("2", result.job_id)
 
 

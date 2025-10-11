@@ -340,12 +340,11 @@ class TestErrorFiltering:
 
     def test_get_regex_errors(self):
         """Test extracting errors using regex"""
-        errors = ["ERROR: File not found", "Warning: Low memory", "Error: System failure", "Info: Starting process"]
+        errors = ["cuda failure: ecc error", "ibv_modify_qp: device failed device", "net/ib link issue"]
 
         regex_errors = get_regex_errors(errors)
         # Should match ERROR and FATAL patterns
-        assert any("ERROR" in e for e in regex_errors)
-        assert any("Error" in e for e in regex_errors)
+        assert len(regex_errors) == 3
 
     def test_get_hardware_regex_errors(self):
         """Test extracting hardware errors"""

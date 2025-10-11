@@ -27,13 +27,12 @@ llm_model = "nvdev/meta/llama-3.1-70b-instruct"
 # llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
 
 ERROR_WORDS = [
-    "what():",
     "nvonly",
     "ibv_modify_qp",
     "nccl warn",
     "net/ib",
     "net/ofi",
-    "nccl watchdog",
+    "watchdog caught collective operation timeout",
     "slurmstepd",
     "cuda failure",
     "segmentation fault",
