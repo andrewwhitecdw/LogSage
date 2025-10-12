@@ -185,7 +185,7 @@ def create_drain_clusters(
     config = {}
     drain_config = TemplateMinerConfig()
     drain_config.parametrize_numeric_tokens = config.get("parametrize_numeric", True)
-    drain_config.sim_th = config.get("similarity_threshold", 0.4)
+    drain_config.drain_sim_th = config.get("similarity_threshold", 0.4)
     drain_config.depth = config.get("tree_depth", 4)
     drain_config.max_clusters = config.get("max_patterns", 100)
 
@@ -240,10 +240,6 @@ def create_drain_clusters(
     for i in range(len(tm_text_cleaned)):
         cluster_template_dict[unique_clusters[i]] = tm_text_cleaned[i]
 
-    # tm_text_pattern_original = []
-    # for i in range(len(tm_text_original)):
-    #    tm_text_pattern_original.append(cluster_template_dict[clusters[i]])
-
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
 
 
@@ -270,8 +266,6 @@ def create_clusters_without_drain(
     tm_text_cleaned = get_templating_multiprocessing(tm_text)
     tm_text_pattern = tm_text_cleaned.copy()
 
-    tm_text_short = [text[:BATCH_WIDTH] for text in tm_text]
-    dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern, strict=False))
     dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
 
     seen = set()
@@ -283,13 +277,12 @@ def create_clusters_without_drain(
             seen.add(pattern)
 
     tm_text, tm_text_pattern = new_text_list, new_pattern_list
-    error_full = tm_text.copy()
 
     tm_text_pattern_original = []
     for i in range(len(tm_text_original)):
         tm_text_pattern_original.append(dict_text_pattern_long[tm_text_original[i]])
 
-    return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
+    return tm_text, tm_text_pattern, tm_text_pattern_original, dict_text_pattern_long
 
 
 def return_relevant_lines(errors_list: list, stacktrace_lines: list) -> list:
@@ -523,8 +516,9 @@ def return_application_errors(
         dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern, strict=False))
         dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
 
-    checkpointing_lines = [line for line in tm_text if "checkpoint" in line]
-    checkpointing_patterns = [pattern for i, pattern in enumerate(tm_text_pattern) if "checkpoint" in tm_text[i]]
+    checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
+
+    checkpointing_lines, checkpointing_patterns, checkpointing_patterns_original, dict_checkpointing_pattern_long = create_clusters_without_drain(checkpointing_lines,checkpointing_lines)
 
     checkpointing_lines = checkpointing_lines[-BATCH_LLM_CALLS:]
     checkpointing_patterns = checkpointing_patterns[-BATCH_LLM_CALLS:]

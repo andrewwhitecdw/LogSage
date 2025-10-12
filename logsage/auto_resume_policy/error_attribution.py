@@ -368,7 +368,7 @@ def get_proposed_solution_policies(
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_restart_started
 
     # General instructions
-    if app_data.checkpoint_saved == True:
+    if app_data.training_started == "JOB STARTED":
         if flag_remove == False:
             template_policy_instructions = template_policy_instructions_training_started
         else:
