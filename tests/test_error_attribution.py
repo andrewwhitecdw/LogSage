@@ -1016,7 +1016,7 @@ networking: 80'""",
         fake_llm = FakeListLLM(
             batch_responses=[
                 ["yes"],
-                ["yes", "yes", "yes","yes"],
+                ["yes", "yes", "yes", "yes"],
                 [20, 20, 20],
                 [
                     "Confidence: 100, Nodes: node322, 100.126.14.113",

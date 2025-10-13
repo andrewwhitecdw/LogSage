@@ -352,6 +352,7 @@ def return_stacktrace(unified_errors_list: list, last_iteration_i: int, tm_text_
 # Precompile regex
 RANK_RE = re.compile(r"^\[rank(\d+)\]:(.*)")
 
+
 def add_rank_in_beginning(tm_text: list) -> list:
     """Helper function to add rank in the beginning of the line
 
@@ -372,7 +373,6 @@ def add_rank_in_beginning(tm_text: list) -> list:
         else:
             new_lines.append(line)
     return new_lines
-
 
 
 def return_application_errors(
