@@ -39,6 +39,29 @@ ONLY_NUMBERS_PATTERN = re.compile(r"\b\d+\b")
 QUOTED_TEXT_PATTERN = re.compile(r'(["\']).*?\1')
 HEX_PATTERN = re.compile(r"\b0x[0-9a-fA-F]+\b")
 
+# Compile common dangerous patterns once
+_RE_SCRIPT_TAGS = re.compile(r"<\s*script[^>]*>.*?<\s*/\s*script\s*>", re.IGNORECASE | re.DOTALL)
+_RE_STYLE_TAGS = re.compile(r"<\s*style[^>]*>.*?<\s*/\s*style\s*>", re.IGNORECASE | re.DOTALL)
+_RE_IFRAME = re.compile(r"<\s*(iframe|object|embed|link|meta)[^>]*>.*?<\s*/\s*\1\s*>", re.IGNORECASE | re.DOTALL)
+_RE_TAGS_SELF_CLOSE = re.compile(r"<\s*(iframe|object|embed|link|meta)[^>]*\/\s*>", re.IGNORECASE | re.DOTALL)
+
+# Remove attributes that start with "on" (onclick, onmouseover, ...)
+_RE_EVENT_ATTRS = re.compile(r'\s+on\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
+
+# Remove javascript:, vbscript:, data: URIs in href/src attributes
+_RE_JS_PROTOCOL = re.compile(
+    r'(\s+(?:href|src)\s*=\s*)(["\']?)\s*(?:javascript:|vbscript:|data:)[^"\'>\s]*\2', re.IGNORECASE
+)
+
+# Remove style attributes that contain expression() or behavior:url(...)
+_RE_DANGEROUS_STYLE = re.compile(r'\s+style\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
+_RE_CSS_EXPR = re.compile(r"expression\s*\(|behavior\s*:", re.IGNORECASE)
+
+# Remove inline JS like eval(...), new Function(...)
+_RE_JS_FUNCS = re.compile(r"eval\s*\(|new\s+Function\s*\(|setTimeout\s*\(|setInterval\s*\(", re.IGNORECASE)
+
+# Remove <...> tags left behind optionally (if you want to keep plain text only)
+_RE_ANY_TAG = re.compile(r"<[^>]+>")
 
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
     """Helper function convert number to token
@@ -676,8 +699,7 @@ def compress_application_log_ordered_cut(
     dict_error_pattern = dict(
         zip(
             [error[0] for error in errors_application_logs_full],
-            [error[1] for error in errors_application_logs_full],
-            strict=False,
+            [error[1] for error in errors_application_logs_full], strict=False,
         )
     )
 
@@ -888,8 +910,7 @@ def compress_application_log_ordered_user_rec(
     dict_error_pattern = dict(
         zip(
             [error[0] for error in errors_application_logs_full],
-            [error[1] for error in errors_application_logs_full],
-            strict=False,
+            [error[1] for error in errors_application_logs_full], strict=False,
         )
     )
 
@@ -1382,31 +1403,6 @@ def expand_context(original_lines, tuples_list, max_len=50000):
         offset_idx += 1
         if offset_idx >= 100:
             return "\n".join([original_lines[i] for i in pd.unique(sorted(index_to_add))])
-
-
-# Compile common dangerous patterns once
-_RE_SCRIPT_TAGS = re.compile(r"<\s*script[^>]*>.*?<\s*/\s*script\s*>", re.IGNORECASE | re.DOTALL)
-_RE_STYLE_TAGS = re.compile(r"<\s*style[^>]*>.*?<\s*/\s*style\s*>", re.IGNORECASE | re.DOTALL)
-_RE_IFRAME = re.compile(r"<\s*(iframe|object|embed|link|meta)[^>]*>.*?<\s*/\s*\1\s*>", re.IGNORECASE | re.DOTALL)
-_RE_TAGS_SELF_CLOSE = re.compile(r"<\s*(iframe|object|embed|link|meta)[^>]*\/\s*>", re.IGNORECASE | re.DOTALL)
-
-# Remove attributes that start with "on" (onclick, onmouseover, ...)
-_RE_EVENT_ATTRS = re.compile(r'\s+on\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
-
-# Remove javascript:, vbscript:, data: URIs in href/src attributes
-_RE_JS_PROTOCOL = re.compile(
-    r'(\s+(?:href|src)\s*=\s*)(["\']?)\s*(?:javascript:|vbscript:|data:)[^"\'>\s]*\2', re.IGNORECASE
-)
-
-# Remove style attributes that contain expression() or behavior:url(...)
-_RE_DANGEROUS_STYLE = re.compile(r'\s+style\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
-_RE_CSS_EXPR = re.compile(r"expression\s*\(|behavior\s*:", re.IGNORECASE)
-
-# Remove inline JS like eval(...), new Function(...)
-_RE_JS_FUNCS = re.compile(r"eval\s*\(|new\s+Function\s*\(|setTimeout\s*\(|setInterval\s*\(", re.IGNORECASE)
-
-# Remove <...> tags left behind optionally (if you want to keep plain text only)
-_RE_ANY_TAG = re.compile(r"<[^>]+>")
 
 
 def sanitize_xss(text: str, remove_all_tags: bool = False) -> str:

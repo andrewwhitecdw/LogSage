@@ -26,10 +26,15 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from error_attribution import get_cordon_nodes, get_proposed_solution_cat, get_proposed_solution_policies
+
+from logsage.auto_resume_policy.error_attribution import (
+    get_cordon_nodes,
+    get_proposed_solution_cat,
+    get_proposed_solution_policies,
+)
 
 # Import project modules
-from error_extraction import return_application_errors
+from logsage.auto_resume_policy.error_extraction import return_application_errors
 
 
 def setup_argparse():

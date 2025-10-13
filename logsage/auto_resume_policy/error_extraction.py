@@ -349,22 +349,24 @@ def return_stacktrace(unified_errors_list: list, last_iteration_i: int, tm_text_
     return traceback_dict
 
 
+# Precompile regex
+RANK_RE = re.compile(r"^\[rank(\d+)\]:(.*)")
+
 def add_rank_in_beginning(tm_text: list) -> list:
-    """Helper function to add rank in the beginning of the line
+    """Add rank number at the beginning of each line if present.
 
     Args:
         tm_text: Log lines
 
     Returns:
-        Log lines with rank in the beginning
+        Log lines with rank number prefixed
     """
     new_lines = []
     for line in tm_text:
-        match = re.match(r"\[rank(\d+)\]:(.*)", line)
+        match = RANK_RE.match(line)
         if match:
-            rank_num = match.group(1)
-            rest_of_line = match.group(0)  # full matched line
-            new_line = f"{rank_num}: {rest_of_line}"
+            rank_num, rest_of_line = match.groups()
+            new_line = f"{rank_num}: {rest_of_line.strip()}"
             new_lines.append(new_line)
         else:
             new_lines.append(line)
@@ -391,24 +393,41 @@ def return_application_errors(
 
     tm_text = add_rank_in_beginning(tm_text)
 
-    tm_text = [
-        line
-        for line in tm_text
-        if line.replace(" ", "").strip()
-        and not re.fullmatch(r"\d+:", line.replace(" ", "").strip())
-        and not re.fullmatch(r"[^\w\s]+", line.replace(" ", "").strip())
-        and not re.fullmatch(r"\d+:[^\w\s]+", line.replace(" ", "").strip())
-    ]
+    # Precompile regex patterns
+    NUM_COLON_RE = re.compile(r"^\d+:$")
+    NON_WORD_RE = re.compile(r"^[^\w\s]+$")
+    NUM_COLON_NONWORD_RE = re.compile(r"^\d+:[^\w\s]+$")
 
-    tm_text = [
-        line
-        for line in tm_text
-        if "INFO:nvidia_resiliency_ext" not in line
-        and "WARNING:nvidia_resiliency_ext" not in line
-        and "[INFO] [ft_launcher" not in line
-        and "[WARNING] [ft_launcher" not in line
-        and "RankShouldRestart('Interruption" not in line
-    ]
+    # Set of substrings to ignore
+    IGNORE_SUBSTRINGS = {
+        "INFO:nvidia_resiliency_ext",
+        "WARNING:nvidia_resiliency_ext",
+        "[INFO] [ft_launcher",
+        "[WARNING] [ft_launcher",
+        "RankShouldRestart('Interruption",
+    }
+
+    def filter_lines(lines):
+        filtered = []
+        for line in lines:
+            stripped = line.replace(" ", "").strip()
+
+            # Skip lines matching numeric or non-word patterns
+            if NUM_COLON_RE.fullmatch(stripped) or \
+                NON_WORD_RE.fullmatch(stripped) or \
+                NUM_COLON_NONWORD_RE.fullmatch(stripped):
+                continue
+
+            # Skip lines containing ignored substrings
+            if any(substr in line for substr in IGNORE_SUBSTRINGS):
+                continue
+
+            filtered.append(line)
+
+        return filtered
+
+    # Apply filter
+    tm_text = filter_lines(tm_text)
 
     # If iteration started - remove all the logs before
     tm_text_iteration = []
@@ -423,22 +442,22 @@ def return_application_errors(
     tm_text = tm_text_iteration
     tm_text_original = tm_text.copy()
 
-    def line_has_error_word(line: str) -> bool:
-        """Return True if any token in the line starts with an error stem."""
-        pattern = re.compile(r"^\s*\d+(?:\.\d+)?\s*/\s*\d+(?:\.\d+)?\s*$")
-        if bool(pattern.match(line)):
-            return True
-        for word in line.lower().split():
-            for stem in ERROR_STEMS:
-                if word.startswith(stem):
-                    return True
-        return False
+    # Precompile the regex once
+    NUMBER_DIVISION_RE = re.compile(r"^\s*\d+(?:\.\d+)?\s*/\s*\d+(?:\.\d+)?\s*$")
 
-    tm_text_tmp = []
-    for i, line in enumerate(tm_text):
-        if line_has_error_word(line):
-            tm_text_tmp.append(line)
-    tm_text = tm_text_tmp
+    def line_has_error_word(line: str) -> bool:
+        """Fast check if line contains an error pattern or starts with a numeric division pattern."""
+        # Quick check for numeric division pattern
+        if NUMBER_DIVISION_RE.match(line):
+            return True
+
+        # Convert once to lowercase for case-insensitive match
+        line_lower = line.lower()
+
+        # Fast substring check
+        return any(stem in line_lower for stem in ERROR_STEMS)
+
+    tm_text = [line for line in tm_text if line_has_error_word(line)]
 
     # Create templates to "unique" logs
     tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long = (
@@ -541,7 +560,6 @@ def return_application_errors(
 
     logger.info(f"Number of unique lines {len(tm_text)}")
     logger.info(f"Number of lines in cache {cache_dict.length()}")
-    print(f"Number of lines in cache {cache_dict.length()}")
 
     # Find errors based regex
     tm_text_benign_error = remove_not_errors(tm_text)
@@ -593,8 +611,6 @@ def return_application_errors(
             tm_text_llm, tm_text_llm_pattern, max_batch_length=BATCH_WIDTH
         )
 
-        print("number of LLM batches: ", len(batch_list))
-
         prompt = ChatPromptTemplate.from_template(template_app_error_extraction)
 
         application_llm_error_extraction = {"question": RunnablePassthrough()} | prompt | llm | StrOutputParser()
@@ -623,8 +639,6 @@ def return_application_errors(
                     cache_dict.put(benign_pattern, "no")
 
         errors_list = [error for error in errors_list if len(error) > 3]
-
-        print("number of LLM lines: ", len(errors_list))
 
         # Error extraction based LLM
         prompt = ChatPromptTemplate.from_template(template_app_error_extraction_validation)
@@ -770,20 +784,12 @@ def return_application_errors(
         ]
         if len(slurmstepd_errors) > 0:
             crash_flag = "yes"
-        if crash_flag == "yes":
-            status = "crash yes"
-        else:
-            status = "errors yes crash no"
     else:
         crash_flag = "no"
-        status = "errors no"
 
     logger.info("Error extraction ended")
 
-    if "yes" in finished:
-        status = "finished"
-
-    print("STATUS: ", status)
+    print("crash: ",crash_flag)
 
     if "yes" not in finished and "yes" in error_flag and "yes" in crash_flag:
         return ApplicationData(

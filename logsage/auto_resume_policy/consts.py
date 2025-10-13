@@ -23,10 +23,11 @@ DOMAIN_SIZE = 8  # Hopper, 4 Blackwell
 ISOLATION_COUNT = 2
 
 llm_model = "nvdev/meta/llama-3.1-70b-instruct"
-# llm_model = "nvdev/meta/llama-3.3-70b-instruct"
-# llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
+#llm_model = "nvdev/meta/llama-3.3-70b-instruct"
+#llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
 
 ERROR_WORDS = [
+    "runtimeerror:"
     "nvonly",
     "ibv_modify_qp",
     "nccl warn",
@@ -151,6 +152,7 @@ BENIGN_WORDS = [
     "Could not receive type from localRank",
     "Accept failed Resource temporarily unavailable",
     "Failed to execute operation Close from rank",
+    "Failed to execute operation Connect from rank",
     "Accept failed Success",
     "srun returned status",
     "Accept failed Invalid argument",

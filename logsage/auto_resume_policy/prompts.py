@@ -21,15 +21,13 @@ Your answer must be exactly 'yes' or 'no'.
 Log: {question}
 Answer:"""
 
-template_app_error_extraction_validation = """You are an expert in analyzing application logs.
-
+template_app_error_extraction_validation = """
+You are an expert in analyzing application logs.
 Your task:
 For each given log line, determine whether it represents an **error**.
-
 Output:
 - Return **"yes"** if the line is a confirmed error (100% certain).
 - Return **"no"** if the line is not an error, is a warning, is uncertain, or matches any exclusion rule below.
-
 Rules:
 1. Return **"yes"** for confirmed **errors**.
 2. Return **"no"** for **warnings**, **info**, **traceback**, or **deprecated** messages.
@@ -62,19 +60,17 @@ Rules:
     - `"NCCL::watchdogHandler()"`
     - `"NET/IB : Got async event : client reregistration"`
     - `"NET/IB : Got async event : port active"`
-11. Return **"yes"** for **Slurm** issues (not excluded by other rules).
-12. Return **"no"** if the line only contains a node name and file path (e.g., `<nodename> <filepath>`).
-13. If no log is provided, return **"no"**.
-14. Be **100% certain** before returning "yes". If unsure, return "no".
-
+12. Return **"yes"** for **Slurm** issues (not excluded by other rules).
+13. Return **"no"** if the line only contains a node name and file path (e.g., `<nodename> <filepath>`).
+14. If no log is provided, return **"no"**.
+15. Be **100% certain** before returning "yes". If unsure, return "no".
 Output format:
 Return only **"yes"** or **"no"** — no explanations or extra text.
-
 Log:
 {question}
-
 Answer:
 """
+#11. Return **"no"** if the line shows a FileNotFoundError or similar error with a randomized path and the application did not close cleanly.
 
 template_app_iteration = """
 You are an expert in analyzing AI training logs.
@@ -215,7 +211,8 @@ Guidelines for Policy Suggestion:
 1. If training (iteration or epoch) continues after the errors, suggest "RESTART THE JOB IMMEDIATELY".
 2. If training stops after the errors:
    - If the issue appears temporary, suggest "RESTART THE JOB IMMEDIATELY".
-   - If the issue appears terminal, suggest "NOT RESTART THE JOB IMMEDIATELY".
+   - If the issue appears persistent, suggest "NOT RESTART THE JOB IMMEDIATELY".
+3. Do not make assumptions about terminal configuration issues — only consider them if they are explicitly mentioned in the logs.
 3. If the errors are NCCL watchdog errors (ProcessGroupNCCL.cpp), suggest "RESTART THE JOB IMMEDIATELY".
 4. If the errors are non-critical or intermittent, suggest "RESTART THE JOB IMMEDIATELY".
 5. NCCL collective operation errors are minor and intermittent — suggest "RESTART THE JOB IMMEDIATELY".
@@ -231,15 +228,17 @@ Guidelines for Policy Suggestion:
 15. If errors indicate a race condition or resource busy state, suggest "RESTART THE JOB IMMEDIATELY".
 16. If errors are related to data loading exhaustion, suggest "RESTART THE JOB IMMEDIATELY".
 17. Watchdog collective operation timeouts have lower importance, but still suggest "RESTART THE JOB IMMEDIATELY".
+17. If the errors indicate a infrastructure deadlock issues restarting the job will be resolve the issue — Suggest to RESTART THE JOB IMMEDIATELY.
 18. Always consider all errors collectively when making the decision.
-19. Connection reset by peer and EOFError are lower priority; prioritize other errors when deciding.
-20. If errors indicate a collective operation timeout in NCCL, suggest "RESTART THE JOB IMMEDIATELY".
+19. Connection reset by peer and EOFError are lower priority; prioritize other errors when deciding, suggest "RESTART THE JOB IMMEDIATELY",
+20. If errors indicates a collective operation timeout in NCCL, suggest "RESTART THE JOB IMMEDIATELY".
 21. Issues with missing files or randomized paths have lower importance when suggesting a restart, but if the missing file is directly related to the model or the training process, suggest "NOT RESTART THE JOB IMMEDIATELY".
 22. If restarting cannot resolve the issue, suggest "NOT RESTART THE JOB IMMEDIATELY".
 23. If training continues despite the errors, suggest "RESTART THE JOB IMMEDIATELY".
 24. If the job finishes successfully, suggest "RESTART THE JOB IMMEDIATELY".
-25. If any error indicates a node failure (e.g., node crash, node offline, lost connection to node) treat it as an ambiguous case — not a terminal error and low severity — and suggest "RESTART THE JOB IMMEDIATELY."
-26. Aborted alone is not an indication for terminal issue.
+25. If error indicates a node failure (e.g., node crash, node offline, lost connection to node) are likely to be intermittent and not terminal — and suggest "RESTART THE JOB IMMEDIATELY."
+26. "Aborted" alone is not an indication of a terminal issue, suggest "RESTART THE JOB IMMEDIATELY".
+27. Exist status is not an indication of a terminal issue, suggest "RESTART THE JOB IMMEDIATELY".
 """
 
 template_policy_instructions_training_started_cut = """
@@ -253,7 +252,8 @@ Instructions for Policy Suggestion:
 
 1. If training (iteration or epoch) stopped after the errors:
    - If the issue is temporal, suggest "RESTART THE JOB IMMEDIATELY".
-   - If the issue is terminal, suggest "NOT RESTART THE JOB IMMEDIATELY".
+   - If the issue is persistent, suggest "NOT RESTART THE JOB IMMEDIATELY".
+2. Do not make assumptions about terminal configuration issues — only consider them if they are explicitly mentioned in the logs.
 2. If the issues are related to NCCL watchdog errors (ProcessGroupNCCL.cpp), suggest "RESTART THE JOB IMMEDIATELY".
 3. If the issues are not critical and intermittent, suggest "RESTART THE JOB IMMEDIATELY".
 4. NCCL collective operation errors are minor and intermittent — suggest "RESTART THE JOB IMMEDIATELY".
@@ -270,47 +270,54 @@ Instructions for Policy Suggestion:
 15. If issues are related to data loading exhaustion, suggest "RESTART THE JOB IMMEDIATELY".
 16. Watchdog collective operation timeouts have lower importance but still suggest "RESTART THE JOB IMMEDIATELY".
 17. Consider all errors collectively when making the final decision.
+17. If the errors indicate a infrastructure deadlock issues restarting the job will be resolve the issue — Suggest to RESTART THE JOB IMMEDIATELY.
 18. "Connection reset by peer" and "EOFError" have lower importance; prioritize other errors.
 19. If errors indicate a collective operation timeout in NCCL, suggest "RESTART THE JOB IMMEDIATELY".
 20. Issues with missing files or randomized paths have lower importance when suggesting a restart, but if the missing file is directly related to the model or the training process, suggest "NOT RESTART THE JOB IMMEDIATELY".
 21. If restarting the job cannot solve the issue, suggest "NOT RESTART THE JOB IMMEDIATELY".
 22. If training continues despite the errors, suggest "RESTART THE JOB IMMEDIATELY".
 23. If the job finishes successfully, suggest "RESTART THE JOB IMMEDIATELY".
-24. If any error indicates a node failure (e.g., node crash, node offline, lost connection to node) treat it as an ambiguous case — not a terminal error and low severity — and suggest "RESTART THE JOB IMMEDIATELY."
-25. Aborted alone is not an indication for terminal issue.
+24. If error indicates a node failure (e.g., node crash, node offline, lost connection to node) are likely to be intermittent and not terminal — and suggest "RESTART THE JOB IMMEDIATELY."
+25. "Aborted" alone is not an indication of a terminal issue, suggest "RESTART THE JOB IMMEDIATELY".
+26. Exist status is not an indication of a terminal issue, suggest "RESTART THE JOB IMMEDIATELY".
 """
 
 template_policy_instructions_training_not_started = """
-You are an expert on application logs. You will receive errors related to a job running across multiple nodes.
+You are an expert on application logs.
+You will receive errors related to a job running across multiple nodes.
 Your task is to give a confidence level for each policy decision regarding whether to restart the next job.
+
 You must decide between:
 - "RESTART THE JOB IMMEDIATELY"
 - "NOT RESTART THE JOB IMMEDIATELY"
 
-Instructions for Policy Suggestion:
+Policy Decision Instructions:
 
-1. If the issues are related to NCCL watchdog errors (ProcessGroupNCCL.cpp), suggest "RESTART THE JOB IMMEDIATELY".
+1. If the logs indicate that the job was forcibly terminated before training began, consider it as "RESTART THE JOB IMMEDIATELY", because we can't assume it's terminal issue.
+2. If the issues are related to NCCL watchdog errors (ProcessGroupNCCL.cpp), suggest "RESTART THE JOB IMMEDIATELY".
 2. Review all errors sequentially from beginning to end.
 3. Errors from multiple ranks or nodes have higher importance than those from single ranks or nodes.
 4. If the issues are non-critical and intermittent, suggest "RESTART THE JOB IMMEDIATELY".
 5. NCCL collective operation errors are minor and intermittent — suggest "RESTART THE JOB IMMEDIATELY".
 6. If the errors indicate a collective operation timeout in NCCL, this is not a critical issue — suggest "RESTART THE JOB IMMEDIATELY".
-7. If the errors are related to incorrect model hyperparameters, invalid model structure, suggest "NOT RESTART THE JOB IMMEDIATELY".
+7. If the errors are related to incorrect model hyperparameters or invalid model structure, suggest "NOT RESTART THE JOB IMMEDIATELY".
 8. NCCL timeout errors have lower importance than other errors, but still suggest "RESTART THE JOB IMMEDIATELY".
 9. NCCL watchdog errors have lower importance than other errors, but still suggest "RESTART THE JOB IMMEDIATELY".
 10. If it is a generic error, suggest "RESTART THE JOB IMMEDIATELY".
-11. If a segmentation fault or "address not mapped" occurs, suggest "RESTART THE JOB IMMEDIATELY".
+11. If a segmentation fault or address not mapped occurs, suggest "RESTART THE JOB IMMEDIATELY".
 12. If issues are caused by a race condition or resource busy state, suggest "RESTART THE JOB IMMEDIATELY".
 13. If issues are related to data loading exhaustion, suggest "RESTART THE JOB IMMEDIATELY".
 14. If ProcessGroupNCCL takes down the entire process, suggest "RESTART THE JOB IMMEDIATELY".
 15. Watchdog collective operation timeouts have lower importance but still suggest "RESTART THE JOB IMMEDIATELY".
 16. Consider all errors collectively when making the final decision.
 17. "Connection reset by peer" and "EOFError" have lower importance; prioritize other errors.
-18. Issues with missing files or randomized paths have lower importance when suggesting a restart, but if the missing file is directly related to the model or the training process, suggest "NOT RESTART THE JOB IMMEDIATELY".
+17. If the errors indicate a infrastructure deadlock issues restarting the job will be resolve the issue — Suggest to RESTART THE JOB IMMEDIATELY.
+18. Issues with missing files or randomized paths have lower importance when suggesting a restart, but if the missing file is directly related to the model or training process, suggest "NOT RESTART THE JOB IMMEDIATELY".
 19. If restarting the job cannot solve the errors, suggest "NOT RESTART THE JOB IMMEDIATELY".
 20. If the job finished successfully, suggest "RESTART THE JOB IMMEDIATELY".
-21. If any error indicates a node failure (e.g., node crash, node offline, lost connection to node) treat it as an ambiguous case — not a terminal error and low severity — and suggest "RESTART THE JOB IMMEDIATELY."
-22. Aborted alone is not an indication for terminal issue.
+21. Errors indicating a node failure (e.g., node crash, node offline, lost connection to node) are likely to be intermittent and not terminal — suggest "RESTART THE JOB IMMEDIATELY".
+22. "Aborted" alone is not an indication of a terminal issue, suggest "RESTART THE JOB IMMEDIATELY".
+23. Exist status is not an indication of a terminal issue, suggest "RESTART THE JOB IMMEDIATELY".
 """
 
 template_policy_instructions_output_format = """
@@ -532,24 +539,25 @@ Nodes: <nodes>, Confidence: <confidence>, Justification: <justification>
 suggest_not_restart_not_started = """
 Instructions for suggesting whether to not restart a job immediately:
 
-1. Configuration issues with communication, model, or missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
+1. Configuration issues with model, or missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 2. Configuration issues with missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 3. Issues with missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 4. Coding or programming issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
-5. Insufficient GPU, CPU, or disk resources — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-6. Storage persistent issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-7. Issues with saving checkpoints into the directory — Suggest to NOT RESTART THE JOB IMMEDIATELY, as restarting may not resolve the error.
-8. GPU initialization issues from many ranks — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-9. Permission denied or unauthorized issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
-10. Terminal data corruption that restarting won't resolve — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-11. Data missing — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-12. User intervention required to fix the issue — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-13. Multiple nodes reporting hardware errors that are likely caused by code issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+5. Insufficient CPU memory, or disk resources — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+6. Insufficient GPU memory is a persistent issue — Suggest to NOT RESTART THE JOB IMMEDIATELY, as restarting will reproduce the same failure.
+7. Storage persistent issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+8. Issues with saving checkpoints into the directory — Suggest to NOT RESTART THE JOB IMMEDIATELY, as restarting may not resolve the error.
+9. GPU initialization issues from many ranks — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+10. Permission denied or unauthorized issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
+11. Persistent data corruption that restarting won't resolve — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+12. Data missing — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+13. User intervention required to fix the issue — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+14. Multiple nodes reporting hardware errors that are likely caused by code issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 """
 suggest_not_restart_started = """
 Instructions for suggesting whether to not restart a job immediately:
 
-1. Configuration issues with communication, model, or missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+1. Configuration issues with model, or missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 2. Issues with missing parameters — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 3. Coding or programming issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 4. Checkpointing didn't occur and restarting will not resolve the issue — Suggest to NOT RESTART THE JOB IMMEDIATELY.
@@ -568,9 +576,12 @@ Instructions for suggesting whether to not restart a job immediately:
 5. Intermittent GPU driver issues — Suggest to RESTART THE JOB IMMEDIATELY.
 6. Race condition or resource busy — Suggest to RESTART THE JOB IMMEDIATELY.
 7. Push/receive expecting-receiving issues — Suggest to RESTART THE JOB IMMEDIATELY.
-8. Networking or InfiniBand infrastructure issues (resolved) — Suggest to RESTART THE JOB IMMEDIATELY.
-9. Communication issues between nodes — Suggest to RESTART THE JOB IMMEDIATELY.
-10. Collective operations issues between nodes — Suggest to RESTART THE JOB IMMEDIATELY.
+8. Networking or InfiniBand issues — Suggest to RESTART THE JOB IMMEDIATELY.
+9. Communication issues between nodes are not terminal issues and can be solved by restart - suggest to "RESTART THE JOB IMMEDIATELY" don't suggest to not restart the job.
+10. Configuration communication issues - suggest to "RESTART THE JOB IMMEDIATELY".
+11. Collective operations issues between nodes — Suggest to RESTART THE JOB IMMEDIATELY.
+12. recvBytes exception — Suggest to RESTART THE JOB IMMEDIATELY.
+13. Node failure and infrastructure issues can be solved by restart the job — Suggest to RESTART THE JOB IMMEDIATELY.
 """
 suggest_restart_started = """
 Instructions for suggesting whether to restart a job immediately:
@@ -580,15 +591,17 @@ Instructions for suggesting whether to restart a job immediately:
 3. Library dependency issues — Suggest to RESTART THE JOB IMMEDIATELY.
 4. Data loading broken pipe or data loading exhaustion — Suggest to RESTART THE JOB IMMEDIATELY.
 5. Communication issues — Suggest to RESTART THE JOB IMMEDIATELY.
+6. Collective operation timeout in the NCCL communication — Suggest to RESTART THE JOB IMMEDIATELY.
 6. Push/receive expecting-receiving issues — Suggest to RESTART THE JOB IMMEDIATELY.
-7. Insufficient GPU, CPU, or disk resources — Suggest to RESTART THE JOB IMMEDIATELY.
+7. Insufficient GPU memory, CPU memory, or disk resources — Suggest to RESTART THE JOB IMMEDIATELY.
 8. Data missing or data corruption or bad formatting — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 9. Race condition or resource busy — Suggest to RESTART THE JOB IMMEDIATELY.
 10. Numerical instability or hardware issues — Suggest to RESTART THE JOB IMMEDIATELY.
-11. Networking or InfiniBand issues (resolved) — Suggest to RESTART THE JOB IMMEDIATELY.
+11. Networking or InfiniBand issues — Suggest to RESTART THE JOB IMMEDIATELY.
 12. Communication issues between nodes — Suggest to RESTART THE JOB IMMEDIATELY, but other errors have higher priority.
 13. Failed saving model during connection issues — Suggest to RESTART THE JOB IMMEDIATELY.
 14. Memory corruption or runtime errors such as "corrupted size vs. prev_size", "Aborted", "double free or corruption" — Suggest to RESTART THE JOB IMMEDIATELY.
+15. Node failure and infrastructure issues can be solved by restart the job — Suggest to RESTART THE JOB IMMEDIATELY.
 """
 
 proposed_solution_text = """
