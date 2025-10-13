@@ -352,26 +352,27 @@ def return_stacktrace(unified_errors_list: list, last_iteration_i: int, tm_text_
 # Precompile regex
 RANK_RE = re.compile(r"^\[rank(\d+)\]:(.*)")
 
-
 def add_rank_in_beginning(tm_text: list) -> list:
-    """Add rank number at the beginning of each line if present.
+    """Helper function to add rank in the beginning of the line
 
     Args:
         tm_text: Log lines
 
     Returns:
-        Log lines with rank number prefixed
+        Log lines with rank in the beginning
     """
     new_lines = []
     for line in tm_text:
         match = RANK_RE.match(line)
         if match:
-            rank_num, rest_of_line = match.groups()
-            new_line = f"{rank_num}: {rest_of_line.strip()}"
+            rank_num = match.group(1)
+            rest_of_line = match.group(0)  # full matched line
+            new_line = f"{rank_num}: {rest_of_line}"
             new_lines.append(new_line)
         else:
             new_lines.append(line)
     return new_lines
+
 
 
 def return_application_errors(
