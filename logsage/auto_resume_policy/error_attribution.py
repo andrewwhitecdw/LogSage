@@ -300,11 +300,7 @@ def check_restart_or_stop(log_text: str) -> str:
 
 
 def get_proposed_solution_policies(
-    llm: ChatNVIDIA,
-    policies: list,
-    app_data: ApplicationData,
-    attribution: bool = True,
-    verbose: bool = True
+    llm: ChatNVIDIA, policies: list, app_data: ApplicationData, attribution: bool = True, verbose: bool = True
 ) -> tuple[str, str, str]:
     """Function to recommend resume policy
 
@@ -365,11 +361,10 @@ def get_proposed_solution_policies(
     else:
         template_policy_instructions = template_policy_instructions_training_not_started
 
-    #for policy in policies:
+    # for policy in policies:
     #    template_policy_instructions += "\n" + policy + ", in the following cases:\n" + policies_dict[policy] + "\n"
     template_policy_instructions = "\n".join(
-        f"{policy}, in the following cases:\n{policies_dict[policy]}"
-        for policy in policies
+        f"{policy}, in the following cases:\n{policies_dict[policy]}" for policy in policies
     )
     template_policy_instructions = (
         template_policy_instructions
@@ -383,7 +378,7 @@ def get_proposed_solution_policies(
     if app_data.training_started == "JOB STARTED":
         started_flag = True
 
-    #if not started_flag:
+    # if not started_flag:
     #    template_policy_instructions += """
 
     #    Additional information: The job training didn't start, take it in consideration when suggesting resume policy.
@@ -860,9 +855,7 @@ def get_cordon_nodes(
                     and "compute" in networking_compute
                     and int(networking_compute["networking"]) > int(networking_compute["compute"])
                 ):
-                    result_sol = get_proposed_solution_policies(
-                        llm, POLICIES, app_data, attribution, verbose
-                    )
+                    result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose)
                     return result_sol
 
                 if isolation:
@@ -905,9 +898,7 @@ def get_cordon_nodes(
                             else:
                                 result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
                     else:
-                        result_sol = get_proposed_solution_policies(
-                            llm, POLICIES, app_data, attribution, verbose
-                        )
+                        result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose)
                         return result_sol
                 else:
                     return "RESTART IMMEDIATE", "", "Infrastructure", "", app_data.training_started

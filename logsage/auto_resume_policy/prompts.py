@@ -70,7 +70,7 @@ Log:
 {question}
 Answer:
 """
-#11. Return **"no"** if the line shows a FileNotFoundError or similar error with a randomized path and the application did not close cleanly.
+# 11. Return **"no"** if the line shows a FileNotFoundError or similar error with a randomized path and the application did not close cleanly.
 
 template_app_iteration = """
 You are an expert in analyzing AI training logs.

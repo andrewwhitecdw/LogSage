@@ -352,6 +352,7 @@ def return_stacktrace(unified_errors_list: list, last_iteration_i: int, tm_text_
 # Precompile regex
 RANK_RE = re.compile(r"^\[rank(\d+)\]:(.*)")
 
+
 def add_rank_in_beginning(tm_text: list) -> list:
     """Add rank number at the beginning of each line if present.
 
@@ -413,9 +414,11 @@ def return_application_errors(
             stripped = line.replace(" ", "").strip()
 
             # Skip lines matching numeric or non-word patterns
-            if NUM_COLON_RE.fullmatch(stripped) or \
-                NON_WORD_RE.fullmatch(stripped) or \
-                NUM_COLON_NONWORD_RE.fullmatch(stripped):
+            if (
+                NUM_COLON_RE.fullmatch(stripped)
+                or NON_WORD_RE.fullmatch(stripped)
+                or NUM_COLON_NONWORD_RE.fullmatch(stripped)
+            ):
                 continue
 
             # Skip lines containing ignored substrings
@@ -789,7 +792,7 @@ def return_application_errors(
 
     logger.info("Error extraction ended")
 
-    print("crash: ",crash_flag)
+    print("crash: ", crash_flag)
 
     if "yes" not in finished and "yes" in error_flag and "yes" in crash_flag:
         return ApplicationData(

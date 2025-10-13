@@ -23,12 +23,11 @@ DOMAIN_SIZE = 8  # Hopper, 4 Blackwell
 ISOLATION_COUNT = 2
 
 llm_model = "nvdev/meta/llama-3.1-70b-instruct"
-#llm_model = "nvdev/meta/llama-3.3-70b-instruct"
-#llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
+# llm_model = "nvdev/meta/llama-3.3-70b-instruct"
+# llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
 
 ERROR_WORDS = [
-    "runtimeerror:"
-    "nvonly",
+    "runtimeerror:nvonly",
     "ibv_modify_qp",
     "nccl warn",
     "net/ib",

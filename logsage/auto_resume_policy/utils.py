@@ -63,6 +63,7 @@ _RE_JS_FUNCS = re.compile(r"eval\s*\(|new\s+Function\s*\(|setTimeout\s*\(|setInt
 # Remove <...> tags left behind optionally (if you want to keep plain text only)
 _RE_ANY_TAG = re.compile(r"<[^>]+>")
 
+
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
     """Helper function convert number to token
 
@@ -699,7 +700,8 @@ def compress_application_log_ordered_cut(
     dict_error_pattern = dict(
         zip(
             [error[0] for error in errors_application_logs_full],
-            [error[1] for error in errors_application_logs_full], strict=False,
+            [error[1] for error in errors_application_logs_full],
+            strict=False,
         )
     )
 
@@ -910,7 +912,8 @@ def compress_application_log_ordered_user_rec(
     dict_error_pattern = dict(
         zip(
             [error[0] for error in errors_application_logs_full],
-            [error[1] for error in errors_application_logs_full], strict=False,
+            [error[1] for error in errors_application_logs_full],
+            strict=False,
         )
     )
 
