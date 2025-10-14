@@ -545,7 +545,7 @@ Follow these instructions carefully:
 12. Identify the primary cause of the errors and distinguish any secondary symptoms or side effects of the issue to determine the appropriate policy.
 13. Transient issues have lower priority in determining the appropriate policy.
 """
-#12. If the issues are not confirmed and you not sure 100% - Suggest to RESTART THE JOB IMMEDIATELY.
+# 12. If the issues are not confirmed and you not sure 100% - Suggest to RESTART THE JOB IMMEDIATELY.
 
 suggest_no_checkpoint_restart = """
 Follow these instructions carefully:
@@ -671,4 +671,3 @@ Do not add any additional information, headers, or footers.
 
 Your answer must be exactly 'yes' or 'no'.
 """
-

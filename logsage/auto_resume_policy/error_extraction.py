@@ -480,10 +480,7 @@ def return_application_errors(
     def line_has_error_word(line: str) -> bool:
         """Detect numeric-division or error-indicative log lines (substring-like)."""
         stripped = line.strip()
-        return bool(
-            NUMBER_DIVISION_RE.match(stripped)
-            or ERROR_RE.search(stripped)
-        )
+        return bool(NUMBER_DIVISION_RE.match(stripped) or ERROR_RE.search(stripped))
 
     tm_text = [line for line in tm_text if line_has_error_word(line)]
 
