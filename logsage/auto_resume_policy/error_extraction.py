@@ -461,6 +461,30 @@ def return_application_errors(
         # Fast substring check
         return any(stem in line_lower for stem in ERROR_STEMS)
 
+    # Precompile once
+    NUMBER_DIVISION_RE = re.compile(r"^\s*\d+(?:\.\d+)?\s*/\s*\d+(?:\.\d+)?\s*$")
+
+    # Substring-like error regex (no \b boundaries)
+    ERROR_RE = re.compile(
+        r"(?:"
+        r"err|fail|ab|critical|panic|death|close|crash|fault|oops|assert|"
+        r"corrupt|illegal|out|un|over|bug|fix|broken|break|hang|hung|stuck|halt|"
+        r"stop|term|dis|mis|wrong|issue|problem|down|glitch|bottleneck|flaky|de|drop|oom|"
+        r"hardware|kernel|null|access|permission|connection|network|ex|quota|bad|config|"
+        r"loss|fatal|dead|lock|leak|no|na|slow|delay|block|re|pause|froze|"
+        r"freeze|back|off|stale|exit|lost|damage|mal|warn|forbid|broke|in|kill|checkpoint"
+        r")",
+        re.IGNORECASE,
+    )
+
+    def line_has_error_word(line: str) -> bool:
+        """Detect numeric-division or error-indicative log lines (substring-like)."""
+        stripped = line.strip()
+        return bool(
+            NUMBER_DIVISION_RE.match(stripped)
+            or ERROR_RE.search(stripped)
+        )
+
     tm_text = [line for line in tm_text if line_has_error_word(line)]
 
     # Create templates to "unique" logs

@@ -23,8 +23,8 @@ DOMAIN_SIZE = 8  # Hopper, 4 Blackwell
 ISOLATION_COUNT = 2
 
 llm_model = "nvdev/meta/llama-3.1-70b-instruct"
-# llm_model = "nvdev/meta/llama-3.3-70b-instruct"
-# llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
+llm_model = "nvdev/meta/llama-3.3-70b-instruct"
+#llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
 
 ERROR_WORDS = [
     "runtimeerror:nvonly",
@@ -162,6 +162,7 @@ BENIGN_WORDS = [
     "[exiting program after",
     "Got async event : client reregistration",
     "Got async event : port active",
+    #"terminate called after throwing an instance",
     "NVML: Failed to get Compute running procs",
     "error: Prolog hung on node",
     "Exited with exit code",

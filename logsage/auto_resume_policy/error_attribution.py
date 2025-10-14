@@ -39,10 +39,9 @@ from logsage.auto_resume_policy.prompts import (
     cordon_node_global_1o1_template_num,
     cordon_node_global_template_notnum,
     cordon_node_global_template_num,
-    suggest_not_restart_not_started,
-    suggest_not_restart_started,
-    suggest_restart_not_started,
-    suggest_restart_started,
+    suggest_no_checkpoint_restart,
+    suggest_no_checkpoint_stop,
+    suggest_yes_checkpoint_stop,
     template_app_error_cat,
     template_compute_networking_prompt,
     template_hardware_category_prompt,
@@ -339,21 +338,18 @@ def get_proposed_solution_policies(
 
     policies_dict = {}
 
-    # AUTO-RESUME
-    # Instructions to do RESTART or NOT
-    if not app_data.checkpoint_saved:
-        policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_not_restart_not_started
-    else:
-        policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_not_restart_started
+    print("Checkpointing status: ", app_data.checkpoint_saved)
+    print("Training status: ", app_data.training_started)
 
-    if not app_data.checkpoint_saved:
-        policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_restart_not_started
-
+    if not app_data.checkpoint_saved or app_data.training_started == "JOB NOT STARTED":
+        policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_stop
+        policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_restart
     else:
-        policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_restart_started
+        policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_stop
+        policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_restart
 
     # General instructions
-    if app_data.training_started == "JOB STARTED":
+    if app_data.training_started == "JOB STARTED" or app_data.checkpoint_saved:
         if not flag_remove:
             template_policy_instructions = template_policy_instructions_training_started
         else:
@@ -363,7 +359,7 @@ def get_proposed_solution_policies(
 
     # for policy in policies:
     #    template_policy_instructions += "\n" + policy + ", in the following cases:\n" + policies_dict[policy] + "\n"
-    template_policy_instructions = "\n".join(
+    template_policy_instructions += "\n".join(
         f"{policy}, in the following cases:\n{policies_dict[policy]}" for policy in policies
     )
     template_policy_instructions = (
