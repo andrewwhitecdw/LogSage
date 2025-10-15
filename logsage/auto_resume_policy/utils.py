@@ -326,6 +326,7 @@ def extract_category_attribution(text: str) -> dict:
 
     return extracted_info
 
+
 def dict_to_long_text(dictionary: dict) -> str:
     """Helper function to convert dict to text
 
@@ -404,7 +405,7 @@ def similar_with_duplicates(text1: str, text_list: list[str]) -> bool:
         # Count how many words (with duplicates) match
         match_count = sum(min(counter1[word], counter2[word]) for word in counter1)
 
-        similarity = match_count / (total_words1+0.0000000005)
+        similarity = match_count / (total_words1 + 0.0000000005)
         if similarity >= 0.4:
             return True
 

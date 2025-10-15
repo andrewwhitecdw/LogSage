@@ -558,7 +558,9 @@ def return_application_errors(
         checkpointing_lines[i] for i in range(len(checkpointing_lines)) if checkpointing_answer_list[i].lower() == "yes"
     ]
     checkpointing_patterns_verified = [
-        checkpointing_patterns[i] for i in range(len(checkpointing_patterns)) if checkpointing_answer_list[i].lower() == "yes"
+        checkpointing_patterns[i]
+        for i in range(len(checkpointing_patterns))
+        if checkpointing_answer_list[i].lower() == "yes"
     ]
 
     logger.info(f"Number of unique lines {len(tm_text)}")
@@ -786,8 +788,7 @@ def return_application_errors(
         slurmstepd_errors = tuple(
             item[0]
             for item in unified_errors_list
-            if "slurmstepd" in item[0]
-            and ("CANCELLED AT" not in item[0] or "DUE TO NODE FAILURE" in item[0])
+            if "slurmstepd" in item[0] and ("CANCELLED AT" not in item[0] or "DUE TO NODE FAILURE" in item[0])
         )
         if len(slurmstepd_errors) > 0:
             crash_flag = True

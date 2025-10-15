@@ -13,15 +13,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-BATCH_WIDTH = 1000 # Numbers of tokens per batch
-CONTEXT_SIZE = 100_000 # Max token context length for LLM analysis window
-BATCH_LLM_CALLS = 50 # Max concurrent LLM calls
-NUMBER_LAST_LINES = -1 # Use -1 to process all lines
+BATCH_WIDTH = 1000  # Numbers of tokens per batch
+CONTEXT_SIZE = 100_000  # Max token context length for LLM analysis window
+BATCH_LLM_CALLS = 50  # Max concurrent LLM calls
+NUMBER_LAST_LINES = -1  # Use -1 to process all lines
 
 DOMAIN_SIZE = 8  # Number of GPUs per domain (Hopper: 8, Blackwell: 4)
-ISOLATION_COUNT = 2 # Maximum number of nodes to isolate upon hardware failure
+ISOLATION_COUNT = 2  # Maximum number of nodes to isolate upon hardware failure
 
-llm_model = "nvdev/meta/llama-3.3-70b-instruct" # Default model for log attribution
+llm_model = "nvdev/meta/llama-3.3-70b-instruct"  # Default model for log attribution
 
 llm_model = "nvdev/meta/llama-3.1-70b-instruct"
 llm_model = "nvdev/meta/llama-3.3-70b-instruct"
@@ -179,4 +179,3 @@ POLICIES = ["Suggest to NOT RESTART THE JOB IMMEDIATELY", "Suggest to RESTART TH
 HARDWARE_THR = 40
 
 LLM_ENDPOINT_FAILED = "LLM ENDPOINT FAILED"
-
