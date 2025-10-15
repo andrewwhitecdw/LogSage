@@ -239,6 +239,7 @@ def create_drain_clusters(
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
 
+
 def create_clusters_without_drain(
     tm_text: list, tm_text_original: list
 ) -> tuple[list[str], list[str], list[str], list[str], dict, dict]:

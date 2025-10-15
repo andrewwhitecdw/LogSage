@@ -80,7 +80,7 @@ _ITERATION_REGEX = re.compile(
     r"(?=.*training steps:)(?=.*train_loss)(?=.*train_consumed_samples)|"
     r"(?=.*tflop/s/device)"
     r")",
-    re.IGNORECASE
+    re.IGNORECASE,
 )
 
 
