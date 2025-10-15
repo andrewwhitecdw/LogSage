@@ -3,8 +3,8 @@
 
 Usage:
     python test_parallel_fetcher.py
-    
-The test uses test_input.csv which contains only the input columns from 
+
+The test uses test_input.csv which contains only the input columns from
 logsage_post_notifications.csv (279 rows total).
 
 By default, tests with 50 rows. To test with all rows, modify test_size in main().
@@ -16,14 +16,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import pandas as pd
 
 # Import the get_job_info function from logsage_fetcher
-from logsage_fetcher import get_job_info
+from logsage.fetcher.es_client import get_job_info
 
 
 def test_sequential_fetching(df):
     """Test the original sequential approach for comparison"""
-    print("\n" + "="*50)
+    print("\n" + "=" * 50)
     print("Testing SEQUENTIAL fetching...")
-    print("="*50)
+    print("=" * 50)
 
     start_time = time.time()
 
@@ -34,16 +34,16 @@ def test_sequential_fetching(df):
     elapsed = end_time - start_time
 
     print(f"Sequential fetching completed in {elapsed:.2f} seconds")
-    print(f"Average time per job: {elapsed/len(df):.3f} seconds")
+    print(f"Average time per job: {elapsed / len(df):.3f} seconds")
 
     return df_results
 
 
 def test_parallel_fetching(df, max_workers=10):
     """Test the new parallel approach"""
-    print("\n" + "="*50)
+    print("\n" + "=" * 50)
     print(f"Testing PARALLEL fetching with {max_workers} workers...")
-    print("="*50)
+    print("=" * 50)
 
     start_time = time.time()
     num_jobs = len(df)
@@ -58,8 +58,7 @@ def test_parallel_fetching(df, max_workers=10):
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         # Submit all jobs for processing
         future_to_row = {
-            executor.submit(get_job_info, row["jobid"], row["job_attempt"]): idx
-            for idx, row in df.iterrows()
+            executor.submit(get_job_info, row["jobid"], row["job_attempt"]): idx for idx, row in df.iterrows()
         }
 
         # Process completed futures
@@ -73,17 +72,19 @@ def test_parallel_fetching(df, max_workers=10):
                 print(f"Error processing job at index {row_idx}: {e}")
                 failed += 1
                 # Create empty Series for failed jobs
-                empty_result = pd.Series({
-                    "job_id": None,
-                    "job_attempt_index": None,
-                    "job_name": None,
-                    "cluster": None,
-                    "num_checkpoints": 0,
-                    "allocated_nodes": None,
-                    "start_time": "",
-                    "end_time": "",
-                    "total_gpu_count": 0,
-                })
+                empty_result = pd.Series(
+                    {
+                        "job_id": None,
+                        "job_attempt_index": None,
+                        "job_name": None,
+                        "cluster": None,
+                        "num_checkpoints": 0,
+                        "allocated_nodes": None,
+                        "start_time": "",
+                        "end_time": "",
+                        "total_gpu_count": 0,
+                    }
+                )
                 results.append((row_idx, empty_result))
 
     # Sort results by original index to maintain order
@@ -96,7 +97,7 @@ def test_parallel_fetching(df, max_workers=10):
     elapsed = end_time - start_time
 
     print(f"Parallel fetching completed in {elapsed:.2f} seconds")
-    print(f"Average time per job: {elapsed/len(df):.3f} seconds")
+    print(f"Average time per job: {elapsed / len(df):.3f} seconds")
     print(f"Successful: {successful}, Failed: {failed}")
 
     # Check for None/NA values in critical fields
@@ -128,8 +129,16 @@ def main():
     df = pd.read_csv(csv_path)
 
     # Verify the input doesn't already contain the data we're supposed to fetch
-    api_columns = ['job_id', 'job_name', 'cluster', 'num_checkpoints', 'allocated_nodes',
-                   'start_time', 'end_time', 'total_gpu_count']
+    api_columns = [
+        "job_id",
+        "job_name",
+        "cluster",
+        "num_checkpoints",
+        "allocated_nodes",
+        "start_time",
+        "end_time",
+        "total_gpu_count",
+    ]
     existing_api_cols = [col for col in api_columns if col in df.columns]
     if existing_api_cols:
         print(f"WARNING: Input CSV already contains API columns: {existing_api_cols}")
@@ -159,12 +168,12 @@ def main():
 
     # Test parallel with different worker counts
     for workers in worker_counts:
-        results[f'parallel_{workers}'] = test_parallel_fetching(df_test, max_workers=workers)
+        results[f"parallel_{workers}"] = test_parallel_fetching(df_test, max_workers=workers)
 
     # Verify all results are the same (data integrity check)
-    print("\n" + "="*50)
+    print("\n" + "=" * 50)
     print("Verifying data integrity...")
-    print("="*50)
+    print("=" * 50)
 
     # Compare first parallel result with others
     if len(results) > 1:

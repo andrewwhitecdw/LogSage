@@ -4,20 +4,27 @@ from datetime import datetime, timedelta
 
 import pandas as pd
 import requests
-from es_client import index_data_to_es
+
+from logsage.fetcher.es_client import index_data_to_es
 
 # TODO: read the following from config file:
-# - url_nf (default: "http://warthog-notifications:8080/notifications")
-# - url_job (default: "http://job-manager:8080/job_status/{job_id}?job_attempt_index={job_attempt}")
+# - url_notifications (default: "http://warthog-notifications:8080/notifications")
+# - url_job_status (default: "http://job-manager:8080/job_status/{job_id}?job_attempt_index={job_attempt}")
 # - project (default: "sandbox-ohazai-logsage-test2")
 # - version (default: "0.1.0")
 # - upload flag (default: True)
 # - output file names (default: "logsage_post_notifications.csv" and "logsage_output.csv")
 
 
-# Set the API endpoint
-url_nf = "http://localhost:8082/notifications"
-# url_nf = "http://warthog-notifications:8080/notifications"
+# Set the API endpoints
+url_notifications = "http://localhost:8082/notifications"
+# url_notifications = "http://warthog-notifications:8080/notifications"
+url_job_status = "http://localhost:8081/job_status"
+# url_job_status = f"http://job-manager:8080/job_status/{job_id}?job_attempt_index={job_attempt}"
+
+# For local dev
+# kubectl -n ai-efficiency-aws-iad-prod port-forward svc/job-manager 8081:8080
+# kubectl -n ai-efficiency-aws-iad-prod port-forward svc/warthog-notifications 8082:8080
 
 # API query limits
 NOTIFICATIONS_LIMIT = 1000
@@ -38,7 +45,7 @@ COLUMN_RENAME_MAPPING = {
     "LogSage explanation": "logsage_text",
     "prev_LogSage explanation": "prev_job_logsage_text",
     "start_time": "slurm_start_time",
-    "end_time": "slurm_end_time"
+    "end_time": "slurm_end_time",
 }
 
 # Columns to select for TP/FP analysis
@@ -73,8 +80,7 @@ def get_job_info(job_id, job_attempt):
         requests.RequestException: If there's a connection error
         ValueError: If the API response is not valid JSON
     """
-    url = f"http://localhost:8081/job_status/{job_id}?job_attempt_index={job_attempt}"
-    # url = f"http://job-manager:8080/job_status/{job_id}?job_attempt_index={job_attempt}"
+    url = f"{url_job_status}/{job_id}?job_attempt_index={job_attempt}"
 
     response = requests.get(url)
     response.raise_for_status()
@@ -127,8 +133,7 @@ def fetch_job_info_parallel(df, max_workers=10):
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         # Submit all jobs for processing
         future_to_row = {
-            executor.submit(get_job_info, row["jobid"], row["job_attempt"]): idx
-            for idx, row in df.iterrows()
+            executor.submit(get_job_info, row["jobid"], row["job_attempt"]): idx for idx, row in df.iterrows()
         }
 
         # Process completed futures
@@ -144,9 +149,9 @@ def fetch_job_info_parallel(df, max_workers=10):
                     f"(attempt {job_info['job_attempt']}) at index {row_idx}.\n"
                     f"Error: {type(e).__name__}: {e}\n"
                 )
-                print(f"\n{'='*60}")
+                print(f"\n{'=' * 60}")
                 print("ERROR: Job Info Fetch Failed")
-                print('='*60)
+                print("=" * 60)
                 print(error_msg)
 
                 # Cancel any pending futures
@@ -225,7 +230,7 @@ def fetch_notifications_for_window(created_after, created_before, limit=NOTIFICA
     # Query parameters for time window
     params = {"created_after": created_after, "created_before": created_before, "limit": limit}
 
-    response = requests.get(url_nf, params=params)
+    response = requests.get(url_notifications, params=params)
     response.raise_for_status()
 
     notifications = response.json()
@@ -239,7 +244,9 @@ def fetch_notifications_for_window(created_after, created_before, limit=NOTIFICA
     return notifications
 
 
-def collect_notifications_data(start_time, end_time, window_hours=WINDOW_SIZE_HOURS, limit=NOTIFICATIONS_LIMIT, max_workers=10):
+def collect_notifications_data(
+    start_time, end_time, window_hours=WINDOW_SIZE_HOURS, limit=NOTIFICATIONS_LIMIT, max_workers=10
+):
     """Collect notification data across multiple time windows using parallel execution.
 
     Args:
@@ -290,9 +297,9 @@ def collect_notifications_data(start_time, end_time, window_hours=WINDOW_SIZE_HO
                     f"\nFailed to fetch notifications for window {window[0]} to {window[1]}.\n"
                     f"Error: {type(e).__name__}: {e}\n"
                 )
-                print(f"\n{'='*60}")
+                print(f"\n{'=' * 60}")
                 print("ERROR: Notification Fetch Failed")
-                print('='*60)
+                print("=" * 60)
                 print(error_msg)
 
                 # Cancel any pending futures
@@ -319,12 +326,14 @@ def collect_notifications_data(start_time, end_time, window_hours=WINDOW_SIZE_HO
         list_attempt.extend(attempts)
 
     # Create the DataFrame
-    df = pd.DataFrame({
-        "jobid": list_jobid,
-        "job_attempt": list_attempt,
-        "LogSage recommendation": list_policy,
-        "LogSage explanation": list_explanation,
-    })
+    df = pd.DataFrame(
+        {
+            "jobid": list_jobid,
+            "job_attempt": list_attempt,
+            "LogSage recommendation": list_policy,
+            "LogSage explanation": list_explanation,
+        }
+    )
 
     # Map recommendation values
     df["LogSage recommendation"] = df["LogSage recommendation"].map(RECOMMENDATION_MAPPING)
@@ -372,8 +381,7 @@ def process_notifications_df(df_final):
 
     # Filter for records where previous job exists, is from the same job_name, and previous recommendation was STOP
     df_with_prev = df_sorted[
-        (df_sorted["prev_job_name"] == df_sorted["job_name"]) &
-        (df_sorted["prev_LogSage recommendation"] == "STOP")
+        (df_sorted["prev_job_name"] == df_sorted["job_name"]) & (df_sorted["prev_LogSage recommendation"] == "STOP")
     ].copy()
 
     if len(df_with_prev) == 0:
@@ -391,7 +399,9 @@ def process_notifications_df(df_final):
     df_output["slurm_end_time"] = pd.to_datetime(df_output["slurm_end_time"], format="%Y-%m-%dT%H:%M:%SZ", utc=True)
 
     # Compute duration in hours
-    df_output["elapsed_time_hours"] = (df_output["slurm_end_time"] - df_output["slurm_start_time"]).dt.total_seconds() / 3600
+    df_output["elapsed_time_hours"] = (
+        df_output["slurm_end_time"] - df_output["slurm_start_time"]
+    ).dt.total_seconds() / 3600
 
     # Compute GPU-hours
     df_output["total_gpu_hours"] = df_output["elapsed_time_hours"] * df_output["total_gpu_count"]
@@ -434,24 +444,50 @@ def fetch_data(start_time, end_time, upload=True):
                 index_data_to_es(df_output.to_dict(orient="records"))
 
 
-def main():
-    now = datetime.utcnow()
-    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    start_time = midnight - timedelta(days=1)
-    end_time = midnight
-    fetch_data(start_time, end_time, upload=True)
-
-
 def index_data_test():
     df_output = pd.read_csv("logsage_output.csv")
     index_data_to_es(df_output.to_dict(orient="records"))
     print("done!")
 
 
-def fetch_data_test():
-    start_time = datetime(2025, 8, 15, 0, 0)
-    end_time = datetime(2025, 8, 15, 5, 0)
-    fetch_data(start_time, end_time, upload=False)
+def fetch_data_in_intervals(start_date, end_date, interval_days=10, upload=True):
+    """Fetch data for a date range by splitting it into intervals.
+
+    Args:
+        start_date (datetime): Start date of the range
+        end_date (datetime): End date of the range
+        interval_days (int): Number of days per interval (default: 10)
+        upload (bool): Whether to upload data to ES (default: True)
+    """
+
+    def fetch_data_for_interval(interval_start, interval_end):
+        """Inner function to fetch data for a single interval."""
+        print(f"\nProcessing interval: {interval_start} to {interval_end}")
+        fetch_data(interval_start, interval_end, upload=upload)
+
+    current_start = start_date
+
+    while current_start < end_date:
+        # Calculate end of current interval
+        interval_end = current_start + timedelta(days=interval_days)
+
+        # Don't exceed the overall end date
+        interval_end = min(interval_end, end_date)
+
+        # Fetch data for this interval
+        fetch_data_for_interval(current_start, interval_end)
+
+        # Move to next interval
+        current_start = interval_end
+
+    print(f"\nCompleted processing all intervals from {start_date} to {end_date}")
+
+
+def fetch_data_date_range():
+    # Example usage of fetch_data_in_intervals
+    start_time = datetime(2025, 7, 14, 0, 0)
+    end_time = datetime(2025, 10, 13, 0, 0)
+    fetch_data_in_intervals(start_time, end_time, interval_days=10, upload=True)
 
 
 def process_notifications_test():
@@ -464,5 +500,14 @@ def process_notifications_test():
         df_output.to_csv("logsage_output.csv", index=False)
 
 
+def main():
+    now = datetime.utcnow()
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    start_time = midnight - timedelta(days=1)
+    end_time = midnight
+    fetch_data(start_time, end_time, upload=True)
+
+
 if __name__ == "__main__":
-    fetch_data_test()
+    # fetch_data_date_range()
+    main()
