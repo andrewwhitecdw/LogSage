@@ -71,6 +71,7 @@ def read_log_file(file_path):
         print(f"Error reading log file {file_path}: {e}")
         sys.exit(1)
 
+
 def analyze_logs(app_log_path, sys_log_path=None, full_analysis=False, cordon_check=False):
     """Analyze application and system logs."""
     # Read application log

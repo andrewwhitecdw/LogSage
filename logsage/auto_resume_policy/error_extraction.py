@@ -238,6 +238,7 @@ def create_drain_clusters(
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
 
+
 def create_clusters_without_drain(
     tm_text: list, tm_text_original: list
 ) -> tuple[list[str], list[str], list[str], list[str], dict, dict]:
@@ -522,8 +523,8 @@ def return_application_errors(
 
     checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
 
-    checkpointing_lines, checkpointing_patterns, *_ = (
-        create_clusters_without_drain(checkpointing_lines, checkpointing_lines)
+    checkpointing_lines, checkpointing_patterns, *_ = create_clusters_without_drain(
+        checkpointing_lines, checkpointing_lines
     )
 
     checkpointing_lines = checkpointing_lines[-BATCH_LLM_CALLS:]

@@ -995,8 +995,6 @@ def compress_application_log_ordered_user_rec(
     return result_log_0[-compress_length:], flag_remove
 
 
-
-
 def check_if_iteration(
     text: str,
     pattern: str = "",
