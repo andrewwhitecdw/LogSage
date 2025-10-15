@@ -64,6 +64,25 @@ _RE_JS_FUNCS = re.compile(r"eval\s*\(|new\s+Function\s*\(|setTimeout\s*\(|setInt
 # Remove <...> tags left behind optionally (if you want to keep plain text only)
 _RE_ANY_TAG = re.compile(r"<[^>]+>")
 
+# Precompile a single regex pattern using lookaheads
+_ITERATION_REGEX = re.compile(
+    r"("
+    r"(?=.*iter_speed)(?=.*seconds per iteration \| loss)|"
+    r"(?=.*training:)(?=.*%)(?=.*\|)(?=.*/)(?=.*\[)|"
+    r"(?=.*epoch)(?=.*train_loss)(?=.*lr)|"
+    r"(?=.*epoch)(?=.*loss_step)(?=.*train_loss)(?=.*loss_epoch)|"
+    r"(?=.*iteration)(?=.*consumed samples)(?=.*elapsed time per iteration)|"
+    r"(?=.*iteration)(?=.*hit counter)(?=.*loss)(?=.*time)|"
+    r"(?=.*training steps)(?=.*train_grad_norm)(?=.*train_loss)(?=.*train_consumed_samples)|"
+    r"(?=.*iteration)(?=.*\|)(?=.*loss)|"
+    r"(?=.*%\|)(?=.*/)(?=.*â)(?=.*\[)|"
+    r"(?=.*loss)(?=.*learning_rate)(?=.*epoch)|"
+    r"(?=.*training steps:)(?=.*train_loss)(?=.*train_consumed_samples)|"
+    r"(?=.*tflop/s/device)"
+    r")",
+    re.IGNORECASE
+)
+
 
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
     """Helper function convert number to token
@@ -995,64 +1014,22 @@ def compress_application_log_ordered_user_rec(
     return result_log_0[-compress_length:], flag_remove
 
 
-def check_if_iteration(
-    text: str,
-    pattern: str = "",
-    iteration_patterns: list | None = None,
-) -> bool:
-    """Helper function to check if the line is iteration signatures
+def check_if_iteration(text: str, pattern: str = "", iteration_patterns_list: list | None = None) -> bool:
+    """Check if a log line matches iteration signatures using regex (exact same logic as original).
 
     Args:
         text: log line
+        pattern: optional pattern to check against iteration_patterns_list
+        iteration_patterns_list: optional list of patterns
 
     Returns:
-        True or False
+        True if line matches iteration pattern, False otherwise
     """
-    iteration_patterns = iteration_patterns or []
-    if pattern and iteration_patterns:
-        if pattern in iteration_patterns:
+    if pattern and iteration_patterns_list:
+        if pattern in iteration_patterns_list:
             return True
 
-    # Change to regex + lower before
-    text_lower = text.lower()
-    if (
-        ("iter_speed" in text_lower and "seconds per iteration | loss" in text_lower)
-        or (
-            "training:" in text_lower
-            and ("%" in text_lower)
-            and "|" in text_lower
-            and "/" in text_lower
-            and "[" in text_lower
-        )
-        or ("epoch" in text_lower and "train_loss" in text_lower and "lr" in text_lower)
-        or (
-            "epoch" in text_lower
-            and "loss_step" in text_lower
-            and "train_loss" in text_lower
-            and "loss_epoch" in text_lower
-        )
-        or (
-            "iteration" in text_lower
-            and "consumed samples" in text_lower
-            and "elapsed time per iteration" in text_lower
-        )
-        or ("iteration" in text_lower and "hit counter" in text_lower and "loss" in text_lower and "time" in text_lower)
-        or (
-            "training steps" in text_lower
-            and "train_grad_norm" in text_lower
-            and "train_loss" in text_lower
-            and "train_consumed_samples" in text_lower
-        )
-        or ("iteration" in text_lower and "|" in text_lower and "loss" in text_lower)
-        or ("%|" in text_lower and "/" in text_lower and "â" in text_lower and "[" in text_lower)
-        or ("loss" in text_lower and "learning_rate" in text_lower and "epoch" in text_lower)
-        or (
-            ("training steps:" in text_lower and "train_loss" in text_lower and "train_consumed_samples" in text_lower)
-            or ("TFLOP/s/device".lower() in text_lower)
-        )
-    ):
-        return True
-    return False
+    return bool(_ITERATION_REGEX.search(text))
 
 
 def check_order(logtext: str, text1: str, text2: str) -> bool:

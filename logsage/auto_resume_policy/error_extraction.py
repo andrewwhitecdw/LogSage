@@ -140,7 +140,8 @@ def replace_number_with_rank(text: str) -> str:
     match = re.match(r"^(\d+):", text)
     if match:
         number = int(match.group(1))
-        text = f"node{number // DOMAIN_SIZE}"
+        new_prefix = f"node{number // DOMAIN_SIZE}"
+        text = new_prefix
     return text
 
 
@@ -237,7 +238,6 @@ def create_drain_clusters(
         cluster_template_dict[unique_clusters[i]] = tm_text_cleaned[i]
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
-
 
 def create_clusters_without_drain(
     tm_text: list, tm_text_original: list
@@ -347,11 +347,12 @@ def add_rank_in_beginning(tm_text: list) -> list:
         match = RANK_RE.match(line)
         if match:
             rank_num = match.group(1)
-            new_line = f"{rank_num}: {line}"
+            rest_of_line = match.group(0)  # full matched line
+            new_line = f"{rank_num}: {rest_of_line}"
             new_lines.append(new_line)
         else:
             new_lines.append(line)
-        return new_lines
+    return new_lines
 
 
 def return_application_errors(
@@ -523,8 +524,8 @@ def return_application_errors(
 
     checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
 
-    checkpointing_lines, checkpointing_patterns, *_ = create_clusters_without_drain(
-        checkpointing_lines, checkpointing_lines
+    checkpointing_lines, checkpointing_patterns, checkpointing_patterns_original, dict_checkpointing_pattern_long = (
+        create_clusters_without_drain(checkpointing_lines, checkpointing_lines)
     )
 
     checkpointing_lines = checkpointing_lines[-BATCH_LLM_CALLS:]
