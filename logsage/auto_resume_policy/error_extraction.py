@@ -29,6 +29,7 @@ from logsage.auto_resume_policy.consts import (
     BATCH_LLM_CALLS,
     BATCH_WIDTH,
     CONTEXT_SIZE,
+    DOMAIN_SIZE,
     LLM_ENDPOINT_FAILED,
     NUMBER_LAST_LINES,
 )
@@ -121,7 +122,7 @@ def extract_numbers(lines: list) -> list:
     for line in lines:
         match = pattern.match(line)
         if match:
-            numbers.add(int(match.group(1)) // 8)
+            numbers.add(int(match.group(1)) // DOMAIN_SIZE)
 
     return list(numbers)
 
@@ -139,8 +140,7 @@ def replace_number_with_rank(text: str) -> str:
     match = re.match(r"^(\d+):", text)
     if match:
         number = int(match.group(1))
-        new_prefix = f"node{number // 8}"
-        text = new_prefix
+        text = f"node{number // DOMAIN_SIZE}"
     return text
 
 
@@ -237,23 +237,6 @@ def create_drain_clusters(
         cluster_template_dict[unique_clusters[i]] = tm_text_cleaned[i]
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
-
-
-def process_entry(entry):
-    """Worker function for Drain3 clustering in a subprocess"""
-    local_config = TemplateMinerConfig()
-    local_config.parametrize_numeric_tokens = True
-    local_config.sim_th = 0.4
-    local_config.depth = 4
-    local_config.max_clusters = 100
-    local_config.masking_instructions = []
-
-    model = TemplateMiner(config=local_config)
-    cluster = model.add_log_message(entry)
-    template = cluster.get("template_mined", "") if isinstance(cluster, dict) else ""
-    cluster_id = cluster.get("cluster_id", 0) if isinstance(cluster, dict) else 0
-    return template, cluster_id
-
 
 def create_clusters_without_drain(
     tm_text: list, tm_text_original: list
@@ -363,12 +346,11 @@ def add_rank_in_beginning(tm_text: list) -> list:
         match = RANK_RE.match(line)
         if match:
             rank_num = match.group(1)
-            rest_of_line = match.group(0)  # full matched line
-            new_line = f"{rank_num}: {rest_of_line}"
+            new_line = f"{rank_num}: {line}"
             new_lines.append(new_line)
         else:
             new_lines.append(line)
-    return new_lines
+        return new_lines
 
 
 def return_application_errors(
@@ -540,7 +522,7 @@ def return_application_errors(
 
     checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
 
-    checkpointing_lines, checkpointing_patterns, checkpointing_patterns_original, dict_checkpointing_pattern_long = (
+    checkpointing_lines, checkpointing_patterns, *_ = (
         create_clusters_without_drain(checkpointing_lines, checkpointing_lines)
     )
 

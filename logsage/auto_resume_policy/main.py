@@ -25,8 +25,6 @@ import os
 import sys
 from pathlib import Path
 
-import pandas as pd
-
 from logsage.auto_resume_policy.error_attribution import (
     get_cordon_nodes,
     get_proposed_solution_cat,
@@ -72,25 +70,6 @@ def read_log_file(file_path):
     except Exception as e:
         print(f"Error reading log file {file_path}: {e}")
         sys.exit(1)
-
-
-def parse_syslog(file_path):
-    """Parse system log file into messages, hostnames, and timestamps."""
-    try:
-        # This is a simplified parser - actual implementation would depend on the log format
-        df = pd.read_csv(
-            file_path, sep=r"\s+", header=None, names=["timestamp", "hostname", "message"], engine="python"
-        )
-
-        messages = df["message"].tolist()
-        hostnames = df["hostname"].tolist()
-        timestamps = df["timestamp"].tolist()
-
-        return messages, hostnames, timestamps
-    except Exception as e:
-        print(f"Error parsing system log file {file_path}: {e}")
-        return [], [], []
-
 
 def analyze_logs(app_log_path, sys_log_path=None, full_analysis=False, cordon_check=False):
     """Analyze application and system logs."""

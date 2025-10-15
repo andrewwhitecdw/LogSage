@@ -533,7 +533,7 @@ class TestLLMOutput(unittest.TestCase):
     def test_errors_found(self):
         """Test when the log contains errors - identifies all the errors"""
         fake_llm = FakeListLLM(
-            batch_responses=[["no", "no"], ["yes"], ["yes", "yes", "yes", "yes", "yes", "yes", "yes", "yes"]],
+            batch_responses=[["no", "no"], ["yes"], ["yes"] * 8],
             invoke_response="yes",
         )
 
@@ -834,7 +834,7 @@ networking: 80'""",
         result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
-        self.assertEqual(len(result.application_errors_unique) == 7, True)
+        self.assertTrue(len(result.application_errors_unique) == 7)
 
     def test_e2e_not_errors(self):
         """Test e2e a log without errors - return 'Errors not found' as attribution"""
@@ -1058,7 +1058,7 @@ networking: 80'""",
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
-        self.assertEqual(len(result.application_errors_unique) == 7, True)
+        self.assertTrue(len(result.application_errors_unique) == 7)
         self.assertEqual("1", result.job_id)
 
     def test_attribution_uuid_e2e_not_errors(self):
@@ -1152,7 +1152,7 @@ networking: 80'""",
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
-        self.assertEqual(len(result.application_errors_unique) == 7, True)
+        self.assertTrue(len(result.application_errors_unique) == 7)
         self.assertEqual("1", result.job_id)
 
         jobid = "2"
@@ -1215,7 +1215,7 @@ networking: 80'""",
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
-        self.assertEqual(len(result.application_errors_unique) == 7, True)
+        self.assertTrue(len(result.application_errors_unique) == 7)
         self.assertEqual("2", result.job_id)
 
 

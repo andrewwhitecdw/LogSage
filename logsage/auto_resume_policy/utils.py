@@ -27,6 +27,7 @@ import pandas as pd
 from logsage.auto_resume_policy.consts import (
     BENIGN_WORDS,
     CONTEXT_SIZE,
+    DOMAIN_SIZE,
     ERROR_WORDS,
     HARDWARE_WORDS,
     JOB_STARTED_NOT_DICT,
@@ -819,8 +820,6 @@ def compress_application_log_not_ordered_cut(
     Returns:
         application log
     """
-    line_to_pattern = {line: pattern for line, pattern, _ in errors_application_logs_full}
-
     if started == "JOB STARTED":
         errors_application_logs_full_cutoff = remove_pre_cutoff_templates(
             errors_application_logs_full, 5, iteration_patterns
@@ -996,7 +995,13 @@ def compress_application_log_ordered_user_rec(
     return result_log_0[-compress_length:], flag_remove
 
 
-def check_if_iteration(text: str, pattern: str = "", iteration_patterns: list = []) -> bool:
+
+
+def check_if_iteration(
+    text: str,
+    pattern: str = "",
+    iteration_patterns: list | None = None,
+) -> bool:
     """Helper function to check if the line is iteration signatures
 
     Args:
@@ -1005,7 +1010,8 @@ def check_if_iteration(text: str, pattern: str = "", iteration_patterns: list = 
     Returns:
         True or False
     """
-    if pattern != "" and len(iteration_patterns) > 0:
+    iteration_patterns = iteration_patterns or []
+    if pattern and iteration_patterns:
         if pattern in iteration_patterns:
             return True
 
@@ -1143,7 +1149,7 @@ def node_to_rank(s: str) -> str:
     """
     match = re.fullmatch(r"node(\d+)", s)
     if match:
-        number = int(match.group(1)) * 8
+        number = int(match.group(1)) * DOMAIN_SIZE
         return "ranks" + str(number) + "-" + str(number + 7)
     return s
 

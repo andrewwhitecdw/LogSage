@@ -138,7 +138,7 @@ class TestEdgeCases:
             result = mock_return([], "empty.log")
 
             assert result.application_errors_list_full == []
-            assert result.finished == True
+            assert result.finished
 
     def test_malformed_log_lines(self):
         """Test handling malformed log lines"""

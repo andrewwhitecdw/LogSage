@@ -154,7 +154,7 @@ def retry_operation_sleep(operation, max_retries=5) -> str | list[str]:
         result = operation()
         if result == LLM_ENDPOINT_FAILED:
             attempt += 1
-            logger.warn(f"Sleeping {sleep}...")
+            logger.warning(f"Sleeping {sleep}...")
             time.sleep(sleep)
             if attempt == max_retries:
                 logger.error(LLM_ENDPOINT_FAILED)
@@ -659,7 +659,7 @@ def get_cordon_nodes(
         or (
             get_gpu_rank(error[0]) != ""
             and get_gpu_rank(error[0]) in hardware_gpu_ranks
-            and conf_pattern[error[1]] > 10
+            and conf_pattern.get(error[1], 0) > 10
         )
     ]
 
@@ -709,11 +709,13 @@ def get_cordon_nodes(
         Additional information: {training_started_text}, take it in consideration when suggesting to cordon or not. If the errors happened before the the job training running  - probably you don't have to cordon the nodes.
 
         """
-        if len(errors_list_hardware_full) > 0 and gpu_ranks_flag:
-            application_log_hardware = compress_application_log_2(errors_list_hardware_full)
-        if len(errors_list_hardware_full) > 0 and not gpu_ranks_flag:
-            application_log_hardware = "\n".join([error[0] for error in errors_list_hardware_full])
-            application_log_hardware = application_log_hardware[:CONTEXT_SIZE]
+
+        if len(errors_list_hardware_full) > 0:
+            if gpu_ranks_flag:
+                application_log_hardware = compress_application_log_2(errors_list_hardware_full)
+            else:
+                application_log_hardware = "\n".join([error[0] for error in errors_list_hardware_full])
+                application_log_hardware = application_log_hardware[:CONTEXT_SIZE]
 
         if len(application_log_hardware) == 0:
             result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose)
@@ -781,7 +783,7 @@ def get_cordon_nodes(
             return nodes_extraction, confidence_extraction
 
         nodes_list, confidence = parse_confidence(result_isolate)
-        if confidence is not None:
+        if confidence is not None and nodes_list is not None:
             confidence = int(confidence)
             # If the confidence of hardware is less than 80 or the amount or nodes are above 3 - don't cordon the nodes
             if confidence < 80 or len(nodes_list) > ISOLATION_COUNT:
