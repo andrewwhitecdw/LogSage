@@ -29,7 +29,6 @@ from logsage.auto_resume_policy.consts import (
     BATCH_LLM_CALLS,
     BATCH_WIDTH,
     CONTEXT_SIZE,
-    ERROR_STEMS,
     LLM_ENDPOINT_FAILED,
     NUMBER_LAST_LINES,
 )
@@ -195,17 +194,14 @@ def create_drain_clusters(
     drain_config.masking_instructions = []
 
     model = TemplateMiner(config=drain_config)
-    # model = Drain()
 
     clusters = []
     for entry in tm_text:
-        # result = self.miner.add_log_message(message)
-        # cluster_id = result.get("cluster_id", 0) if isinstance(result, dict) else 0
         cluster = model.add_log_message(entry)
         actual.append(cluster.get("template_mined", 0) if isinstance(cluster, dict) else 0)
         clusters.append(cluster.get("cluster_id", 0) if isinstance(cluster, dict) else "")
 
-    tm_text = get_texts_for_first_unique_cluster(tm_text, clusters)  # get_longest_texts_per_cluster(tm_text, clusters)
+    tm_text = get_texts_for_first_unique_cluster(tm_text, clusters)
 
     error_full = tm_text.copy()
 
@@ -446,21 +442,6 @@ def return_application_errors(
     tm_text = tm_text_iteration
     tm_text_original = tm_text.copy()
 
-    # Precompile the regex once
-    NUMBER_DIVISION_RE = re.compile(r"^\s*\d+(?:\.\d+)?\s*/\s*\d+(?:\.\d+)?\s*$")
-
-    def line_has_error_word(line: str) -> bool:
-        """Fast check if line contains an error pattern or starts with a numeric division pattern."""
-        # Quick check for numeric division pattern
-        if NUMBER_DIVISION_RE.match(line):
-            return True
-
-        # Convert once to lowercase for case-insensitive match
-        line_lower = line.lower()
-
-        # Fast substring check
-        return any(stem in line_lower for stem in ERROR_STEMS)
-
     # Precompile once
     NUMBER_DIVISION_RE = re.compile(r"^\s*\d+(?:\.\d+)?\s*/\s*\d+(?:\.\d+)?\s*$")
 
@@ -517,13 +498,10 @@ def return_application_errors(
     iteration_answer_list = retry_operation(lambda: application_llm_iteration.batch(tm_text_iteration_check))
 
     tm_text_iteration_pattern_verify = []
-    for i, iteration_answer in enumerate(iteration_answer_list):
-        if iteration_answer == "yes":
-            tm_text_iteration_pattern_verify.append(tm_text_iteration_pattern_check[i])
-
     tm_text_iteration_verify = []
     for i, iteration_answer in enumerate(iteration_answer_list):
-        if iteration_answer == "yes":
+        if iteration_answer.lower() == "yes":
+            tm_text_iteration_pattern_verify.append(tm_text_iteration_pattern_check[i])
             tm_text_iteration_verify.append(tm_text_iteration_check[i])
 
     tm_text_iteration_pattern = []
@@ -557,7 +535,7 @@ def return_application_errors(
         error_full = tm_text.copy()
 
         tm_text_short = [text[:BATCH_WIDTH] for text in tm_text]
-        dict_text_pattern = dict(zip(tm_text_short, tm_text_pattern, strict=False))
+        dict_text_pattern = dict(zip(tm_text, tm_text_pattern, strict=False))
         dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
 
     checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
@@ -577,10 +555,10 @@ def return_application_errors(
     checkpointing_answer_list = retry_operation(lambda: application_llm_checkpointing.batch(checkpointing_lines))
 
     checkpointing_lines_verified = [
-        checkpointing_lines[i] for i in range(len(checkpointing_lines)) if checkpointing_answer_list[i] == "yes"
+        checkpointing_lines[i] for i in range(len(checkpointing_lines)) if checkpointing_answer_list[i].lower() == "yes"
     ]
     checkpointing_patterns_verified = [
-        checkpointing_patterns[i] for i in range(len(checkpointing_patterns)) if checkpointing_answer_list[i] == "yes"
+        checkpointing_patterns[i] for i in range(len(checkpointing_patterns)) if checkpointing_answer_list[i].lower() == "yes"
     ]
 
     logger.info(f"Number of unique lines {len(tm_text)}")
@@ -710,7 +688,7 @@ def return_application_errors(
             application_errors_list_full=[],
             application_errors_list_unique=[],
             tm_text_unique=tm_text,
-            finished="no errors",
+            finished=False,
             application_errors_list_iteration=[],
             traceback_dict=[],
             training_started="no",
@@ -738,9 +716,11 @@ def return_application_errors(
     unified_errors_list = unified_errors_list_temp
 
     error_flag = check_real_error(llm, unified_errors_list)
+    error_flag = "yes" in error_flag.lower()
 
     app_log_full = "\n\n".join(tm_text_original)
     finished = check_finished(app_log_full)
+    finished = "yes" in finished.lower()
 
     checkpoint_saved = check_checkpoint(app_log_full) or len(checkpointing_lines_verified) > 0
 
@@ -792,7 +772,7 @@ def return_application_errors(
 
     logger.info("Error extraction ended")
 
-    if "yes" in error_flag:
+    if error_flag:
         filtered_text = expand_context(tm_text_original, unified_errors_list, max_len=CONTEXT_SIZE)
 
         filtered_text = "\n".join(
@@ -801,22 +781,22 @@ def return_application_errors(
             if not ("slurmstepd" in line and "CANCELLED AT" in line and "DUE TO NODE FAILURE" not in line)
         )[-CONTEXT_SIZE:]
         crash_flag = check_crash(llm, filtered_text)
+        crash_flag = "yes" in crash_flag.lower()
 
-        slurmstepd_errors = [
+        slurmstepd_errors = tuple(
             item[0]
             for item in unified_errors_list
-            if "slurmstepd" in item[0] and ("CANCELLED AT" not in item[0] or "DUE TO NODE FAILURE" in item[0])
-        ]
+            if "slurmstepd" in item[0]
+            and ("CANCELLED AT" not in item[0] or "DUE TO NODE FAILURE" in item[0])
+        )
         if len(slurmstepd_errors) > 0:
-            crash_flag = "yes"
+            crash_flag = True
     else:
-        crash_flag = "no"
+        crash_flag = False
 
     logger.info("Error extraction ended")
 
-    print("crash: ", crash_flag)
-
-    if "yes" not in finished and "yes" in error_flag and "yes" in crash_flag:
+    if not finished and error_flag and crash_flag:
         return ApplicationData(
             application_errors_list_full=unified_errors_list,
             application_errors_list_unique=errors_list_unique,

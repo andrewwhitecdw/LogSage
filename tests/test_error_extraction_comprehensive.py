@@ -126,18 +126,19 @@ class TestEdgeCases:
                 application_errors_list_full=[],
                 application_errors_list_unique=[],
                 tm_text_unique=[],
-                finished="yes - no content",
+                finished=True,
                 application_errors_list_iteration=[],
                 traceback_dict={},
                 training_started="no",
                 iteration_patterns=[],
+                checkpoint_saved=True,
             )
             mock_return.return_value = mock_app_data
 
             result = mock_return([], "empty.log")
 
             assert result.application_errors_list_full == []
-            assert result.finished == "yes - no content"
+            assert result.finished == True
 
     def test_malformed_log_lines(self):
         """Test handling malformed log lines"""

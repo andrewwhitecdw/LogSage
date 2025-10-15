@@ -55,6 +55,20 @@ Notes:
 - `Settings` also supports `LOGSAGE_DEBUG`, etc. See `config.py` for details.
 - In production (`DEBUG=false`), the service validates that `NVIDIA_API_KEY` are present.
 
+## Constants:
+
+The following constants are defined and used across the system for batching, trace limits, and isolation logic:
+
+- `BATCH_WIDTH` = 1000        # Numbers of tokens per batch
+- `BATCH_LLM_CALLS` = 50      # Max concurrent LLM calls
+- `NUMBER_LAST_LINES` = -1    # Use -1 to process all lines
+- `CONTEXT_SIZ` = 100_000    # Max token context length for LLM analysis window
+
+- `DOMAIN_SIZE` = 8           # Number of GPUs per domain (Hopper: 8, Blackwell: 4)
+- `ISOLATION_COUNT` = 2       # Maximum number of nodes to isolate upon hardware failure
+
+- `llm_model` = "nvdev/meta/llama-3.3-70b-instruct"  # Default model for log attribution
+
 ## Run
 
 Run the API server locally:

@@ -79,6 +79,7 @@ class TestLLMOutput(unittest.TestCase):
             traceback_dict={},
             training_started=training_started,
             iteration_patterns=[],
+            checkpoint_saved=True,
         )
 
         result = get_proposed_solution_policies(
@@ -122,6 +123,7 @@ class TestLLMOutput(unittest.TestCase):
             traceback_dict={},
             training_started=training_started,
             iteration_patterns=[],
+            checkpoint_saved=True,
         )
 
         result = get_proposed_solution_policies(
@@ -174,6 +176,7 @@ class TestLLMOutput(unittest.TestCase):
             traceback_dict={},
             training_started=training_started,
             iteration_patterns=[],
+            checkpoint_saved=True,
         )
 
         result = get_proposed_solution_policies(
@@ -222,6 +225,7 @@ class TestLLMOutput(unittest.TestCase):
             traceback_dict={},
             training_started=training_started,
             iteration_patterns=[],
+            checkpoint_saved=True,
         )
 
         result = get_proposed_solution_policies(
@@ -274,6 +278,7 @@ class TestLLMOutput(unittest.TestCase):
             traceback_dict={},
             training_started=training_started,
             iteration_patterns=[],
+            checkpoint_saved=True,
         )
 
         result = get_proposed_solution_policies(
@@ -327,6 +332,7 @@ class TestLLMOutput(unittest.TestCase):
             traceback_dict={},
             training_started=training_started,
             iteration_patterns=[],
+            checkpoint_saved=True,
         )
 
         result = get_proposed_solution_policies(
@@ -378,6 +384,7 @@ class TestLLMOutput(unittest.TestCase):
             traceback_dict={},
             training_started=training_started,
             iteration_patterns=[],
+            checkpoint_saved=True,
         )
 
         result = get_proposed_solution_policies(
@@ -439,6 +446,7 @@ class TestLLMOutput(unittest.TestCase):
             traceback_dict={},
             training_started=training_started,
             iteration_patterns=[],
+            checkpoint_saved=True,
         )
 
         result = get_cordon_nodes(
@@ -492,6 +500,7 @@ class TestLLMOutput(unittest.TestCase):
             traceback_dict={},
             training_started=training_started,
             iteration_patterns=[],
+            checkpoint_saved=True,
         )
 
         result = get_cordon_nodes(
@@ -525,7 +534,7 @@ class TestLLMOutput(unittest.TestCase):
         """Test when the log contains errors - identifies all the errors"""
         fake_llm = FakeListLLM(
             batch_responses=[["no", "no"], ["yes"], ["yes", "yes", "yes", "yes", "yes", "yes", "yes", "yes"]],
-            invoke_response=["yes"],
+            invoke_response="yes",
         )
 
         cache_dict = LRUCache(1_000_000)

@@ -338,8 +338,8 @@ def get_proposed_solution_policies(
 
     policies_dict = {}
 
-    print("Checkpointing status: ", app_data.checkpoint_saved)
-    print("Training status: ", app_data.training_started)
+    logger.info(f"Checkpointing status: {app_data.checkpoint_saved}")
+    logger.info(f"Training status: {app_data.training_started}")
 
     if not app_data.checkpoint_saved or app_data.training_started == "JOB NOT STARTED":
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_stop
@@ -357,8 +357,6 @@ def get_proposed_solution_policies(
     else:
         template_policy_instructions = template_policy_instructions_training_not_started
 
-    # for policy in policies:
-    #    template_policy_instructions += "\n" + policy + ", in the following cases:\n" + policies_dict[policy] + "\n"
     template_policy_instructions += "\n".join(
         f"{policy}, in the following cases:\n{policies_dict[policy]}" for policy in policies
     )
@@ -369,18 +367,6 @@ def get_proposed_solution_policies(
     These are the application errors: {application_log}
     """
     )
-
-    started_flag = False
-    if app_data.training_started == "JOB STARTED":
-        started_flag = True
-
-    # if not started_flag:
-    #    template_policy_instructions += """
-
-    #    Additional information: The job training didn't start, take it in consideration when suggesting resume policy.
-
-    #    """
-    # Additional information: The job training didn't start, the errors may be the reason for preventing the job training, take it in consideration when suggesting resume policy.
 
     prompt_sol = PromptTemplate.from_template(template_policy_instructions)
 

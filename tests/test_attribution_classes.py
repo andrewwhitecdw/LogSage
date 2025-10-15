@@ -136,11 +136,12 @@ class TestApplicationData:
             "application_errors_list_full": ["error1", "error2"],
             "application_errors_list_unique": ["error1"],
             "tm_text_unique": ["text1", "text2"],
-            "finished": "yes - completed",
+            "finished": True,
             "application_errors_list_iteration": [("error1", 1), ("error2", 2)],
             "traceback_dict": {"error1": "traceback1"},
             "training_started": "yes",
             "iteration_patterns": [],
+            "checkpoint_saved": True,
         }
 
         app_data = ApplicationData(**test_data)
@@ -152,6 +153,7 @@ class TestApplicationData:
         assert app_data.application_errors_list_iteration == test_data["application_errors_list_iteration"]
         assert app_data.traceback_dict == test_data["traceback_dict"]
         assert app_data.training_started == test_data["training_started"]
+        assert app_data.checkpoint_saved == test_data["checkpoint_saved"]
 
 
 class TestErrorAttribution:

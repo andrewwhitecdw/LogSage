@@ -62,12 +62,12 @@ class ApplicationData:
         application_errors_list_full: list,
         application_errors_list_unique: list,
         tm_text_unique: list,
-        finished: str,
+        finished: bool,
         application_errors_list_iteration: list,
         traceback_dict: dict,
         training_started: str,
         iteration_patterns: list,
-        checkpoint_saved=bool,
+        checkpoint_saved: bool,
     ):
         self.application_errors_list_full = application_errors_list_full
         self.application_errors_list_unique = application_errors_list_unique

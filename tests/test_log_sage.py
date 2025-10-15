@@ -76,11 +76,12 @@ def mock_return_application_errors():
             application_errors_list_full=[("error1", "pattern1", 0), ("error2", "pattern2", 1)],
             application_errors_list_unique=["error1"],
             tm_text_unique=["error1"],
-            finished="yes",
+            finished=True,
             application_errors_list_iteration=[("error1", "pattern1", 0), ("error2", "pattern2", 1)],
             traceback_dict={},
             training_started="no",
             iteration_patterns=[],
+            checkpoint_saved=True,
         )
         yield mock
 
@@ -122,11 +123,12 @@ def test_get_attribution_from_logs_no_errors(mock_llm, mock_return_application_e
         application_errors_list_full=[],
         application_errors_list_unique=[],
         tm_text_unique=[],
-        finished="",
+        finished=True,
         application_errors_list_iteration=[],
         traceback_dict={},
         training_started="no",
         iteration_patterns=[],
+        checkpoint_saved=True,
     )
 
     result = get_attribution_from_logs(

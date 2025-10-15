@@ -326,19 +326,6 @@ def extract_category_attribution(text: str) -> dict:
 
     return extracted_info
 
-
-def print_dict_fields(my_dict: dict):
-    """Helper function to print dict
-
-    Args:
-        my_dict: dict
-
-    Print dict
-    """
-    for key, value in my_dict.items():
-        print(f"{key}: {value}")
-
-
 def dict_to_long_text(dictionary: dict) -> str:
     """Helper function to convert dict to text
 
@@ -417,7 +404,7 @@ def similar_with_duplicates(text1: str, text_list: list[str]) -> bool:
         # Count how many words (with duplicates) match
         match_count = sum(min(counter1[word], counter2[word]) for word in counter1)
 
-        similarity = match_count / total_words1
+        similarity = match_count / (total_words1+0.0000000005)
         if similarity >= 0.4:
             return True
 
@@ -1080,10 +1067,8 @@ def check_finished(app_log_full: str) -> str:
         True or False
     """
     if "[exiting program after" in app_log_full:
-        print("[exiting program after exists")
         return "yes - [exiting program after exists"
     if check_order(app_log_full, "[after training is done]", "validation loss at iteration"):
-        print("[after training is done]")
         return "yes - [after training is done]"
     if "`Trainer.fit` stopped: `max_epochs=" in app_log_full:
         return "yes - `Trainer.fit` stopped: `max_epochs=` reached"
