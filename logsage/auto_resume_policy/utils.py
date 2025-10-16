@@ -64,25 +64,6 @@ _RE_JS_FUNCS = re.compile(r"eval\s*\(|new\s+Function\s*\(|setTimeout\s*\(|setInt
 # Remove <...> tags left behind optionally (if you want to keep plain text only)
 _RE_ANY_TAG = re.compile(r"<[^>]+>")
 
-# Precompile a single regex pattern using lookaheads
-_ITERATION_REGEX = re.compile(
-    r"("
-    r"(?=.*iter_speed)(?=.*seconds per iteration \| loss)|"
-    r"(?=.*training:)(?=.*%)(?=.*\|)(?=.*/)(?=.*\[)|"
-    r"(?=.*epoch)(?=.*train_loss)(?=.*lr)|"
-    r"(?=.*epoch)(?=.*loss_step)(?=.*train_loss)(?=.*loss_epoch)|"
-    r"(?=.*iteration)(?=.*consumed samples)(?=.*elapsed time per iteration)|"
-    r"(?=.*iteration)(?=.*hit counter)(?=.*loss)(?=.*time)|"
-    r"(?=.*training steps)(?=.*train_grad_norm)(?=.*train_loss)(?=.*train_consumed_samples)|"
-    r"(?=.*iteration)(?=.*\|)(?=.*loss)|"
-    r"(?=.*%\|)(?=.*/)(?=.*â)(?=.*\[)|"
-    r"(?=.*loss)(?=.*learning_rate)(?=.*epoch)|"
-    r"(?=.*training steps:)(?=.*train_loss)(?=.*train_consumed_samples)|"
-    r"(?=.*tflop/s/device)"
-    r")",
-    re.IGNORECASE,
-)
-
 
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
     """Helper function convert number to token
