@@ -38,6 +38,7 @@ from logsage.auto_resume_policy.error_extraction import return_application_error
 # setup uvicorn logger
 logger = logging.getLogger("uvicorn.error")
 
+
 def setup_argparse():
     """Configure command-line argument parser."""
     parser = argparse.ArgumentParser(
@@ -143,7 +144,9 @@ def main():
 
     # Check if API key exists in environment
     if "NVIDIA_API_KEY" not in os.environ:
-        logger.warning("Warning: NVIDIA_API_KEY not set. Please provide it with --api-key or set the environment variable.")
+        logger.warning(
+            "Warning: NVIDIA_API_KEY not set. Please provide it with --api-key or set the environment variable."
+        )
         return 1
 
     logger.info(f"Starting analysis of log file: {args.app_log}")

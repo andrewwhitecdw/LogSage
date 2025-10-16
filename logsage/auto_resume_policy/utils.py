@@ -68,6 +68,7 @@ _RE_ANY_TAG = re.compile(r"<[^>]+>")
 
 logger = logging.getLogger(__name__)
 
+
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
     """Helper function convert number to token
 
@@ -435,7 +436,9 @@ def similar_with_duplicates(text1: str, text_list: list[str] | None = None) -> b
     return False
 
 
-def compress_application_log_2(errors_application_logs_full: list | None = None, compress_length: int = CONTEXT_SIZE // 2) -> str:
+def compress_application_log_2(
+    errors_application_logs_full: list | None = None, compress_length: int = CONTEXT_SIZE // 2
+) -> str:
     """Helper function to compress to list of errors to log with errors
 
     Args:
@@ -499,7 +502,9 @@ def compress_application_log_2(errors_application_logs_full: list | None = None,
     return "\n".join(result)[-compress_length:]
 
 
-def compress_application_log(errors_application_logs_full: list | None = None, compress_length: int = CONTEXT_SIZE // 2) -> str:
+def compress_application_log(
+    errors_application_logs_full: list | None = None, compress_length: int = CONTEXT_SIZE // 2
+) -> str:
     """Helper function to compress to list of errors to log with errors
 
     Args:
@@ -535,7 +540,9 @@ def compress_application_log(errors_application_logs_full: list | None = None, c
 
 
 def compress_application_log_ordered(
-    errors_application_logs_full: list | None = None, traceback_dict: dict | None = None, compress_length: int = CONTEXT_SIZE // 2
+    errors_application_logs_full: list | None = None,
+    traceback_dict: dict | None = None,
+    compress_length: int = CONTEXT_SIZE // 2,
 ) -> str:
     """Helper function to compress to list of errors to log with errors by order
 
@@ -595,7 +602,9 @@ def compress_application_log_ordered(
     return result_log_0[-compress_length:]
 
 
-def check_errors_after_iterations(errors_application_logs_full: list | None = None, iteration_patterns: list | None = None) -> dict:
+def check_errors_after_iterations(
+    errors_application_logs_full: list | None = None, iteration_patterns: list | None = None
+) -> dict:
     """Helper function to check errors after iterations
 
     Args:
@@ -1464,7 +1473,7 @@ def get_last_indices(data, pattern_lens):
     return sorted(indices)
 
 
-def expand_context(original_lines, tuples_list, max_len=CONTEXT_SIZE//2):
+def expand_context(original_lines, tuples_list, max_len=CONTEXT_SIZE // 2):
     global_amount_per_pattern = int(max_len / max(1, len(pd.unique([error[1] for error in tuples_list]))))
     amount_per_pattern = {}
     for log in tuples_list:
