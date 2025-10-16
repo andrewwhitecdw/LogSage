@@ -71,6 +71,7 @@ logger = logging.getLogger("uvicorn.error")
 
 _rank_re = re.compile(r"^(\d+):")
 
+
 def check_end_iteration(application_log, application_errors_list_iteration, iteration_patterns):
     application_log_lines = application_log.split("\n")
     # Check if all lines return True
@@ -501,6 +502,7 @@ def get_gpu_rank(text: str) -> str:
         number = match.group(1)
         number = int(number)
     return str(number)
+
 
 def get_gpu_rank(text: str) -> int | None:
     match = _rank_re.match(text)

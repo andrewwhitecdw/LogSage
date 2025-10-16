@@ -552,8 +552,8 @@ def return_application_errors(
 
     checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
 
-    checkpointing_lines, checkpointing_patterns, _, _ = (
-        create_clusters_without_drain(checkpointing_lines, checkpointing_lines)
+    checkpointing_lines, checkpointing_patterns, _, _ = create_clusters_without_drain(
+        checkpointing_lines, checkpointing_lines
     )
 
     checkpointing_lines = checkpointing_lines[-BATCH_LLM_CALLS:]
