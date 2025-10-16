@@ -81,7 +81,7 @@ build-backend = "poetry.core.masonry.api"
 # Ruff configuration - replaces Black, isort, and most Pylint rules
 [tool.ruff]
 line-length = 120
-target-version = "py313"
+target-version = "py311"
 extend-exclude = [
     ".git",
     ".venv",

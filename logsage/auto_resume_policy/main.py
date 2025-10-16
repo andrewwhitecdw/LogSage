@@ -21,6 +21,7 @@ attributes them to root causes, and recommends appropriate remediation actions.
 
 import argparse
 import json
+import logging
 import os
 import sys
 from pathlib import Path
@@ -34,6 +35,8 @@ from logsage.auto_resume_policy.error_attribution import (
 # Import project modules
 from logsage.auto_resume_policy.error_extraction import return_application_errors
 
+# setup uvicorn logger
+logger = logging.getLogger("uvicorn.error")
 
 def setup_argparse():
     """Configure command-line argument parser."""
@@ -68,7 +71,7 @@ def read_log_file(file_path):
         with open(file_path, encoding="utf-8") as f:
             return f.readlines()
     except Exception as e:
-        print(f"Error reading log file {file_path}: {e}")
+        logger.error(f"Error reading log file {file_path}: {e}")
         sys.exit(1)
 
 
@@ -76,10 +79,10 @@ def analyze_logs(app_log_path, sys_log_path=None, full_analysis=False, cordon_ch
     """Analyze application and system logs."""
     # Read application log
     app_log_lines = read_log_file(app_log_path)
-    print(f"Read {len(app_log_lines)} lines from application log.")
+    logger.info(f"Read {len(app_log_lines)} lines from application log.")
 
     # Extract errors from application log
-    print("Extracting errors from application log...")
+    logger.info("Extracting errors from application log...")
     app_errors, unique_errors, batch_list, hardware_errors, hardware_unique, tm_text, finished, iteration_errors = (
         return_application_errors(app_log_lines, file_path=app_log_path)
     )
@@ -94,20 +97,20 @@ def analyze_logs(app_log_path, sys_log_path=None, full_analysis=False, cordon_ch
 
     # If no errors were found, return early
     if len(app_errors) == 0:
-        print("No errors found in application log.")
+        logger.info("No errors found in application log.")
         results["recommendation"] = "No errors detected, no action needed."
         return results
 
     # Get error categorization
     sys_errors = []
-    print("Analyzing errors and determining root causes...")
+    logger.info("Analyzing errors and determining root causes...")
     error_analysis = get_proposed_solution_cat(app_errors, sys_errors, tm_text, unique_errors, iteration_errors, False)
 
     results["error_analysis"] = error_analysis
 
     # Check if any nodes should be cordoned (for hardware issues)
     if cordon_check:
-        print("Checking for nodes that should be cordoned...")
+        logger.info("Checking for nodes that should be cordoned...")
         cordon_nodes = get_cordon_nodes(
             app_errors, unique_errors, [error[1] for error in app_errors], finished, "\n".join(tm_text[:100]), []
         )
@@ -115,7 +118,7 @@ def analyze_logs(app_log_path, sys_log_path=None, full_analysis=False, cordon_ch
 
     # Get full remediation policy recommendation
     if full_analysis:
-        print("Generating detailed policy recommendation...")
+        logger.info("Generating detailed policy recommendation...")
         policies = ["RESTART", "STOP"]  # Only two policies are supported
         error_category = error_analysis.get("error_category", {})
         trace_list_text = "\n".join(tm_text[:200])  # First 200 lines for context
@@ -136,41 +139,41 @@ def main():
     # Set API key if provided via command line
     if args.api_key:
         os.environ["NVIDIA_API_KEY"] = args.api_key
-        print("Using API key from command line arguments")
+        logger.info("Using API key from command line arguments")
 
     # Check if API key exists in environment
     if "NVIDIA_API_KEY" not in os.environ:
-        print("Warning: NVIDIA_API_KEY not set. Please provide it with --api-key or set the environment variable.")
+        logger.warning("Warning: NVIDIA_API_KEY not set. Please provide it with --api-key or set the environment variable.")
         return 1
 
-    print(f"Starting analysis of log file: {args.app_log}")
+    logger.info(f"Starting analysis of log file: {args.app_log}")
 
     # Analyze logs
     results = analyze_logs(args.app_log, args.sys_log, args.full_analysis, args.cordon_check)
 
     # Print summary to console
-    print("\n===== ANALYSIS SUMMARY =====")
-    print(f"Found {results['error_count']} errors in application log")
+    logger.info("\n===== ANALYSIS SUMMARY =====")
+    logger.info(f"Found {results['error_count']} errors in application log")
 
     if "error_analysis" in results:
         if "error_category" in results["error_analysis"]:
-            print("\nError Categories (confidence scores):")
+            logger.info("\nError Categories (confidence scores):")
             for category, score in results["error_analysis"]["error_category"].items():
-                print(f"  - {category}: {score}")
+                logger.info(f"  - {category}: {score}")
 
         if "restart_recommendation" in results["error_analysis"]:
-            print(f"\nRecommended Action: {results['error_analysis']['restart_recommendation']}")
+            logger.info(f"\nRecommended Action: {results['error_analysis']['restart_recommendation']}")
 
     if "cordon_recommendation" in results:
         if results["cordon_recommendation"].get("Nodes") and results["cordon_recommendation"]["Nodes"] != "None":
-            print(f"\nNodes to cordon: {results['cordon_recommendation']['Nodes']}")
+            logger.info(f"\nNodes to cordon: {results['cordon_recommendation']['Nodes']}")
 
     # Save results to file if output path provided
     if args.output:
         output_path = Path(args.output)
         with open(output_path, "w") as f:
             json.dump(results, f, indent=2)
-        print(f"\nFull analysis saved to: {output_path}")
+        logger.info(f"\nFull analysis saved to: {output_path}")
 
     return 0
 

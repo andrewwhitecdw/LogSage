@@ -87,7 +87,7 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
                 return []
 
 
-def extract_ranks(lines: list) -> list:
+def extract_ranks(lines: list | None = None) -> list:
     """Helper function to extract the rank
 
     Args:
@@ -96,6 +96,9 @@ def extract_ranks(lines: list) -> list:
     Returns:
         List of ranks
     """
+    if lines is None:
+        lines = []
+
     numbers = set()
     pattern = re.compile(r"^(?:\[rank)?(\d+)]?:")
 
@@ -107,7 +110,7 @@ def extract_ranks(lines: list) -> list:
     return list(numbers)
 
 
-def extract_numbers(lines: list) -> list:
+def extract_numbers(lines: list | None = None) -> list:
     """Helper function to extract the rank
 
     Args:
@@ -116,6 +119,9 @@ def extract_numbers(lines: list) -> list:
     Returns:
         List of ranks
     """
+    if lines is None:
+        lines = []
+
     numbers = set()
     pattern = re.compile(r"^(?:\[rank)?(\d+)]?:")
 
@@ -145,7 +151,7 @@ def replace_number_with_rank(text: str) -> str:
     return text
 
 
-def get_texts_for_first_unique_cluster(texts: list, cluster_ids: list) -> list:
+def get_texts_for_first_unique_cluster(texts: list | None = None, cluster_ids: list | None = None) -> list:
     """Helper function to return the first lines for clustering
 
     Args:
@@ -155,6 +161,11 @@ def get_texts_for_first_unique_cluster(texts: list, cluster_ids: list) -> list:
     Returns:
         list of lines by clusters ids
     """
+    if texts is None:
+        texts = []
+    if cluster_ids is None:
+        cluster_ids = []
+
     unique_cluster_ids = set()
     result_texts = []
     cluster_to_text = {}
@@ -170,7 +181,7 @@ def get_texts_for_first_unique_cluster(texts: list, cluster_ids: list) -> list:
 
 
 def create_drain_clusters(
-    tm_text: list, tm_text_original: list
+    tm_text: list | None = None, tm_text_original: list | None = None
 ) -> tuple[list[str], list[str], list[str], list[str], dict, dict]:
     """Helper function to return to use Drain3 for clustering
 
@@ -181,13 +192,18 @@ def create_drain_clusters(
     Returns:
         Unique log lines, Unique log patterns
     """
+    if tm_text is None:
+        tm_text = []
+    if tm_text_original is None:
+        tm_text_original = []
+
     actual = []
-    config = {}
     drain_config = TemplateMinerConfig()
-    drain_config.parametrize_numeric_tokens = config.get("parametrize_numeric", True)
-    drain_config.drain_sim_th = config.get("similarity_threshold", 0.4)
-    drain_config.depth = config.get("tree_depth", 4)
-    drain_config.max_clusters = config.get("max_patterns", 100)
+
+    drain_config.parametrize_numeric_tokens = True
+    drain_config.drain_sim_th = 0.4
+    drain_config.depth = 4
+    drain_config.max_clusters = 100
 
     # Add masking instructions for numeric patterns
     # Let drain3 handle numeric patterns naturally without explicit masking
@@ -203,8 +219,6 @@ def create_drain_clusters(
         clusters.append(cluster.get("cluster_id", 0) if isinstance(cluster, dict) else "")
 
     tm_text = get_texts_for_first_unique_cluster(tm_text, clusters)
-
-    error_full = tm_text.copy()
 
     unique_clusters = list(pd.unique(clusters))
 
@@ -241,9 +255,14 @@ def create_drain_clusters(
 
 
 def create_clusters_without_drain(
-    tm_text: list, tm_text_original: list
+    tm_text: list | None = None, tm_text_original: list | None = None
 ) -> tuple[list[str], list[str], list[str], list[str], dict, dict]:
     """Helper function to use Drain3 for clustering"""
+    if tm_text is None:
+        tm_text = []
+    if tm_text_original is None:
+        tm_text_original = []
+
     tm_text_cleaned = get_templating_multiprocessing(tm_text)
     tm_text_pattern = tm_text_cleaned.copy()
 
@@ -266,7 +285,7 @@ def create_clusters_without_drain(
     return tm_text, tm_text_pattern, tm_text_pattern_original, dict_text_pattern_long
 
 
-def return_relevant_lines(errors_list: list, stacktrace_lines: list) -> list:
+def return_relevant_lines(errors_list: list | None = None, stacktrace_lines: list | None = None) -> list:
     """Helper function to return the relevant stacktraces
 
     Args:
@@ -276,6 +295,11 @@ def return_relevant_lines(errors_list: list, stacktrace_lines: list) -> list:
     Returns:
         Stacktraces lines
     """
+    if errors_list is None:
+        errors_list = []
+    if stacktrace_lines is None:
+        stacktrace_lines = []
+
     pattern = re.compile(r"^\d+: .+")
     return [
         line
@@ -334,7 +358,7 @@ def return_stacktrace(unified_errors_list: list, last_iteration_i: int, tm_text_
 RANK_RE = re.compile(r"^\[rank(\d+)\]:(.*)")
 
 
-def add_rank_in_beginning(tm_text: list) -> list:
+def add_rank_in_beginning(tm_text: list | None = None) -> list:
     """Helper function to add rank in the beginning of the line
 
     Args:
@@ -343,6 +367,9 @@ def add_rank_in_beginning(tm_text: list) -> list:
     Returns:
         Log lines with rank in the beginning
     """
+    if tm_text is None:
+        tm_text = []
+
     new_lines = []
     for line in tm_text:
         match = RANK_RE.match(line)
@@ -812,7 +839,7 @@ def check_crash(llm: ChatNVIDIA, application_log: str) -> str:
     """Function uses LLM to decide if the errors are real errors
 
     Args:
-        application_errors_list_full_purified: List (log, pattern, i)
+        application_log: str
 
     Returns:
         'Yes', or 'No'
@@ -842,16 +869,19 @@ def check_crash(llm: ChatNVIDIA, application_log: str) -> str:
     return result_app_error
 
 
-def check_real_error(llm: ChatNVIDIA, application_errors_list_full_purified: list) -> str:
+def check_real_error(llm: ChatNVIDIA, application_errors_list_full: list | None = None) -> str:
     """Function uses LLM to decide if the errors are real errors
 
     Args:
-        application_errors_list_full_purified: List (log, pattern, i)
+        application_errors_list_full: List (log, pattern, i)
 
     Returns:
         'Yes', or 'No'
     """
-    application_log = compress_application_log(application_errors_list_full_purified)
+    if application_errors_list_full is None:
+        application_errors_list_full = []
+
+    application_log = compress_application_log(application_errors_list_full)
     application_errors_log = application_log.replace("{", "[").replace("}", "]")
 
     template_application_error = (

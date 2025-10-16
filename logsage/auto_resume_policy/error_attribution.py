@@ -97,7 +97,7 @@ def parse_text_to_dict(text: str) -> dict:
     return parsed_dict
 
 
-def get_first_strings(tuples_list: list) -> tuple[list, list]:
+def get_first_strings(tuples_list: list | None = None) -> tuple[list, list]:
     """Helper function returns error lines and patterns
 
     Args:
@@ -106,6 +106,9 @@ def get_first_strings(tuples_list: list) -> tuple[list, list]:
     Returns:
         2 lists: errors, patterns
     """
+    if tuples_list is None:
+        tuples_list = []
+
     unique_templates = {}
 
     for string, template, i in tuples_list:
@@ -174,7 +177,7 @@ def get_proposed_solution_cat(
 
     Args:
         app_data: ApplicationData:
-            application_errors_list_full_purified: List (log, pattern, i)
+            application_errors_list_full: List (log, pattern, i)
             application_errors_list_iteration: List (log, pattern, i), with iteration signatures
             traceback_dict: Dict of stacktraces
             training_started: Training status
@@ -257,7 +260,7 @@ def get_proposed_solution_cat(
                 attribution_explanation = ""
 
         if verbose:
-            result_sol = (
+            result_output = (
                 auto_resume_output,
                 auto_resume_explanation,
                 attribution_output,
@@ -265,14 +268,14 @@ def get_proposed_solution_cat(
                 result_isolation[1],
             )
         else:
-            result_sol = auto_resume_output, "", attribution_output, "", result_isolation[1]
+            result_output = auto_resume_output, "", attribution_output, "", result_isolation[1]
 
     else:
         # Provide resume policy
-        result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose)
+        result_output = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose)
 
     logger.info("Errors categorization ended")
-    return result_sol
+    return result_output
 
 
 def check_restart_or_stop(log_text: str) -> str:
@@ -390,8 +393,8 @@ def get_proposed_solution_policies(
     justification = ""
     if match:
         justification = match.group(1)
-    result_sol = restart_or_stop + "\n"
-    result_sol += justification
+    result_output = restart_or_stop + "\n"
+    result_output += justification
 
     result_proposed_sol = ""
 
@@ -454,13 +457,13 @@ def get_proposed_solution_policies(
     attribution_dict = extract_attribution_explanation(result_proposed_sol)
     if verbose:
         return (
-            result_sol.split("\n")[0],
-            result_sol.split("\n")[1],
+            result_output.split("\n")[0],
+            result_output.split("\n")[1],
             attribution_dict["attribution"],
             attribution_dict["explanation"],
             app_data.training_started,
         )
-    return result_sol.split("\n")[0], "", attribution_dict["attribution"], "", app_data.training_started
+    return result_output.split("\n")[0], "", attribution_dict["attribution"], "", app_data.training_started
 
 
 def replace_number_with_rank(text: str) -> str:
@@ -517,7 +520,7 @@ def get_node(text: str) -> str:
     return str(number)
 
 
-def categorize_errors(llm: ChatNVIDIA, unique_application_errors: list) -> list:
+def categorize_errors(llm: ChatNVIDIA, unique_application_errors: list | None = None) -> list:
     """Helper function to give score for each line of being the hardware error
 
     Args:
@@ -526,6 +529,9 @@ def categorize_errors(llm: ChatNVIDIA, unique_application_errors: list) -> list:
     Returns:
         List of hardware issues
     """
+    if unique_application_errors is None:
+        unique_application_errors = []
+
     unique_application_errors_confidence = dict.fromkeys(unique_application_errors, 0)
 
     unique_application_errors_hw_regex = get_hardware_regex_errors(unique_application_errors)
@@ -608,8 +614,8 @@ def get_networking_compute(llm: ChatNVIDIA, log_text: str) -> str:
 def get_cordon_nodes(
     llm: ChatNVIDIA,
     app_data: ApplicationData,
-    unique_application_errors: list,
-    patterns_errors: list,
+    unique_application_errors: list | None = None,
+    patterns_errors: list | None = None,
     isolation: bool = True,
     attribution: bool = True,
     verbose: bool = True,
@@ -617,18 +623,23 @@ def get_cordon_nodes(
     """Function to use LLM to detect ambiguous bad nodes
 
     Args:
-        application_errors_list_full_purified: List (log, pattern, i)
-        application_errors_list_iteration: List (log, pattern, i), with iteration signatures
-        traceback_dict: Dict of stacktraces
+        app_data: ApplicationData:
+            application_errors_list_full: List (log, pattern, i)
+            application_errors_list_iteration: List (log, pattern, i), with iteration signatures
+            traceback_dict: Dict of stacktraces
+            training_started: Training status
         unique_application_errors: unique application errors
         patterns_errors: errors patterns
 
     Returns:
         Ambiguous bad nodes
     """
-    logger.info("Nodes cordoning started")
+    if unique_application_errors is None:
+        unique_application_errors = []
+    if patterns_errors is None:
+        patterns_errors = []
 
-    nodes_connections = []
+    logger.info("Nodes cordoning started")
 
     application_errors_list_full = app_data.application_errors_list_full
 
@@ -879,8 +890,6 @@ def get_cordon_nodes(
                         for node in cordon_nodes:
                             if node in cordon_justification:
                                 result_isolate += node_to_rank(node) + ", " + cordon_justification[node] + "\n"
-                            else:
-                                result_isolate += node_to_rank(node) + ", ambiguous bad link\n"
                     else:
                         result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose)
                         return result_sol
