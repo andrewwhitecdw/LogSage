@@ -24,7 +24,7 @@ ISOLATION_COUNT = 2  # Maximum number of nodes to isolate upon hardware failure
 llm_model = "nvdev/meta/llama-3.3-70b-instruct"  # Default model for log attribution
 
 llm_model = "nvdev/meta/llama-3.1-70b-instruct"
-# llm_model = "nvdev/meta/llama-3.3-70b-instruct"
+llm_model = "nvdev/meta/llama-3.3-70b-instruct"
 # llm_model = "nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"
 
 ERROR_WORDS = [

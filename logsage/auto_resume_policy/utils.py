@@ -959,7 +959,7 @@ def compress_application_log_ordered_user_rec(
         errors_application_logs_full = []
     if iteration_patterns is None:
         iteration_patterns = []
-    if iteration_patterns is None:
+    if traceback_dict is None:
         traceback_dict = {}
 
     line_to_pattern = {line: pattern for line, pattern, _ in errors_application_logs_full}
