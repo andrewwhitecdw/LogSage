@@ -636,7 +636,7 @@ def get_cordon_nodes(
     batch_conf = categorize_errors(llm, unique_application_errors)
 
     # Extract all the hardware errors >= 60 confidence
-    conf_pattern = dict(zip(patterns_errors, batch_conf, strict=False))
+    conf_pattern = dict(zip(patterns_errors, batch_conf, strict=True))
 
     errors_list_hardware_patterns = [patterns_errors[i] for i in range(len(patterns_errors)) if batch_conf[i] >= 60]
 

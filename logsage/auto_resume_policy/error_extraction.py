@@ -247,11 +247,11 @@ def create_clusters_without_drain(
     tm_text_cleaned = get_templating_multiprocessing(tm_text)
     tm_text_pattern = tm_text_cleaned.copy()
 
-    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
+    dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=True))
 
     seen = set()
     new_text_list, new_pattern_list = [], []
-    for text, pattern in zip(tm_text, tm_text_pattern, strict=False):
+    for text, pattern in zip(tm_text, tm_text_pattern, strict=True):
         if pattern not in seen:
             new_text_list.append(text)
             new_pattern_list.append(pattern)
@@ -417,7 +417,7 @@ def return_application_errors(
     # If iteration started - remove all the logs before
     tm_text_iteration = []
     iteration_flag = False
-    for i, text in enumerate(tm_text):
+    for text in tm_text:
         tm_text_iteration.append(text)
         if check_if_iteration(text):
             if not iteration_flag:
@@ -508,7 +508,7 @@ def return_application_errors(
         new_text_list = []
         new_pattern_list = []
 
-        for text, pattern in zip(tm_text_iteration, tm_text_iteration_pattern, strict=False):
+        for text, pattern in zip(tm_text_iteration, tm_text_iteration_pattern, strict=True):
             if pattern not in seen:
                 new_text_list.append(text)
                 new_pattern_list.append(pattern)
@@ -520,8 +520,8 @@ def return_application_errors(
         error_full = tm_text.copy()
 
         tm_text_short = [text[:BATCH_WIDTH] for text in tm_text]
-        dict_text_pattern = dict(zip(tm_text, tm_text_pattern, strict=False))
-        dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=False))
+        dict_text_pattern = dict(zip(tm_text, tm_text_pattern, strict=True))
+        dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=True))
 
     checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
 
