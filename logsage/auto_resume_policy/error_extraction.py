@@ -501,7 +501,6 @@ def return_application_errors(
             checkpoint_saved="",
         )
 
-
     tm_text_iteration_pattern_verify = []
     tm_text_iteration_verify = []
     for i, iteration_answer in enumerate(iteration_answer_list):
@@ -697,7 +696,6 @@ def return_application_errors(
                 checkpoint_saved="",
             )
 
-
         error_list_batch = [errors_list[i] for i in range(len(errors_list)) if batch_answer[i].lower() == "yes"]
         benign_list_pattern_cache = [
             dict_text_pattern[errors_list[i]] for i in range(len(errors_list)) if batch_answer[i].lower() == "no"
@@ -851,7 +849,11 @@ def return_application_errors(
                 checkpoint_saved="",
             )
         compressed_app = "\n".join(tm_text_original)
-        crash_flag = crash_flag.lower() == "yes" or ("slurmstepd" in compressed_app and ("CANCELLED AT" in compressed_app or "DUE TO NODE FAILURE" in compressed_app) and "DUE TO TIME LIMIT" not in compressed_app)
+        crash_flag = crash_flag.lower() == "yes" or (
+            "slurmstepd" in compressed_app
+            and ("CANCELLED AT" in compressed_app or "DUE TO NODE FAILURE" in compressed_app)
+            and "DUE TO TIME LIMIT" not in compressed_app
+        )
 
     else:
         crash_flag = False

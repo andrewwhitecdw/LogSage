@@ -293,7 +293,7 @@ def get_proposed_solution_policies(
             CONTEXT_SIZE,
         )
 
-    #if end_iteration:
+    # if end_iteration:
     #    if verbose:
     #        return "RESTART IMMEDIATE", "The training continues after the errors", "", "", app_data.training_started
     #    return "RESTART IMMEDIATE", "", "", "", app_data.training_started
@@ -390,7 +390,7 @@ def get_proposed_solution_policies(
         result_main_issue = retry_operation(lambda: main_issue_chain.invoke(template_main_issue))
 
         if result_main_issue == LLM_ENDPOINT_FAILED:
-            result_main_issue = result_main_issue+", Use the main issue to explain the attribution."
+            result_main_issue = result_main_issue + ", Use the main issue to explain the attribution."
         else:
             result_main_issue = ""
 

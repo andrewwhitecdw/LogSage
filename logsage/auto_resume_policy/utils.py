@@ -81,15 +81,16 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
     """
     attempt = 0
     while attempt < max_retries:
-        #try:
-            result = operation()
-            return result
-        #except Exception as e:
-        #    attempt += 1
-        #    logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
-        #    if attempt == max_retries:
-        #        logger.error(LLM_ENDPOINT_FAILED)
-        #        return LLM_ENDPOINT_FAILED
+        # try:
+        result = operation()
+        return result
+    # except Exception as e:
+    #    attempt += 1
+    #    logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
+    #    if attempt == max_retries:
+    #        logger.error(LLM_ENDPOINT_FAILED)
+    #        return LLM_ENDPOINT_FAILED
+
 
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
     """Helper function convert number to token
@@ -1576,9 +1577,9 @@ def sanitize_xss(text: str, remove_all_tags: bool = False) -> str:
     # You may want to unescape common safe entities, but usually escaping is safest.
     return s
 
+
 def extract_answer(text: str) -> str:
-    """Remove the <think>...</think> reasoning part and return the remaining answer.
-    """
+    """Remove the <think>...</think> reasoning part and return the remaining answer."""
     # Remove <think>...</think> (including newlines and any text inside)
     cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
     # Strip whitespace and return the remaining text
