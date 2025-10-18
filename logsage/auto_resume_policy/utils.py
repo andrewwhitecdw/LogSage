@@ -32,6 +32,7 @@ from logsage.auto_resume_policy.consts import (
     ERROR_WORDS,
     HARDWARE_WORDS,
     JOB_STARTED_NOT_DICT,
+    LLM_ENDPOINT_FAILED,
     NOT_HARDWARE_WORDS,
 )  # .
 
@@ -81,15 +82,15 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
     """
     attempt = 0
     while attempt < max_retries:
-        # try:
-        result = operation()
-        return result
-    # except Exception as e:
-    #    attempt += 1
-    #    logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
-    #    if attempt == max_retries:
-    #        logger.error(LLM_ENDPOINT_FAILED)
-    #        return LLM_ENDPOINT_FAILED
+        try:
+            result = operation()
+            return result
+        except Exception as e:
+            attempt += 1
+            logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
+            if attempt == max_retries:
+                logger.error(LLM_ENDPOINT_FAILED)
+                return LLM_ENDPOINT_FAILED
 
 
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
