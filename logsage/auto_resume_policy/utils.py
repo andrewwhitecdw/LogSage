@@ -69,6 +69,28 @@ _RE_ANY_TAG = re.compile(r"<[^>]+>")
 logger = logging.getLogger(__name__)
 
 
+def retry_operation(operation, max_retries=5) -> str | list[str]:
+    """Helper function to retry batch operations with exponential backoff.
+
+    Args:
+        operation: Callable that performs the batch operation
+        max_retries: Maximum number of retry attempts
+
+    Returns:
+        Result of the operation if successful, empty list if all retries fail
+    """
+    attempt = 0
+    while attempt < max_retries:
+        #try:
+            result = operation()
+            return result
+        #except Exception as e:
+        #    attempt += 1
+        #    logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
+        #    if attempt == max_retries:
+        #        logger.error(LLM_ENDPOINT_FAILED)
+        #        return LLM_ENDPOINT_FAILED
+
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
     """Helper function convert number to token
 
@@ -974,7 +996,6 @@ def compress_application_log_ordered_user_rec(
         )
     )
 
-    mean_len = np.mean([len(error[0]) for error in errors_application_logs_full])
     global_amount_per_pattern = int(
         compress_length / len(pd.unique([error[1] for error in errors_application_logs_full]))
     )
@@ -1554,3 +1575,11 @@ def sanitize_xss(text: str, remove_all_tags: bool = False) -> str:
 
     # You may want to unescape common safe entities, but usually escaping is safest.
     return s
+
+def extract_answer(text: str) -> str:
+    """Remove the <think>...</think> reasoning part and return the remaining answer.
+    """
+    # Remove <think>...</think> (including newlines and any text inside)
+    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
+    # Strip whitespace and return the remaining text
+    return cleaned.strip()

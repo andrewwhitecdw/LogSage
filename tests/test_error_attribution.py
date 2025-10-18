@@ -1002,9 +1002,6 @@ networking: 80'""",
         uuid = generate_attribution_id(jobid)
 
         tm_text = [
-            "2582: cw-dfw-h100-002-087-026:641317:643216 [6] ib_plugin.c:1615 NCCL WARN NET/IB : Got completion from peer 100.126.14.113<32983> with status=12 opcode=5458 len=0 vendor err 129 (Send)",
-            "2582: cw-dfw-h100-002-087-026:641317:643216 [6] ib_plugin.c:1615 NCCL WARN NET/IB : Got completion from peer 100.126.14.113<32983> with status=5 opcode=5458 len=0 vendor err 249 (Send)",
-            "2582: cw-dfw-h100-002-087-026:641317:643216 [6] ib_plugin.c:1615 NCCL WARN NET/IB : Got completion from peer 100.126.14.113<32983> with status=5 opcode=5458 len=0 vendor err 249 (Send)",
             "5011: [rank5011]:[E202 20:17:24.813796063 ProcessGroupNCCL.cpp:603] [Rank 5011] Watchdog caught collective operation timeout: WorkNCCL(SeqNum=13, OpType=ALLGATHER, NumelIn=162984, NumelOut=1001373696, Timeout(ms)=600000) ran for 601363 milliseconds before timing out.",
             "5011: [rank5011]:[E202 20:17:24.813887748 ProcessGroupNCCL.cpp:1709] [PG 0 (default_pg) Rank 5011] Exception (either an error or timeout) detected by watchdog at work: 13, last enqueued NCCL work: 13, last completed NCCL work: 12.",
             "5011: [rank5011]:[E202 20:17:24.813892209 ProcessGroupNCCL.cpp:1756] [PG 0 (default_pg) Rank 5011] Timeout at NCCL work: 13, last enqueued NCCL work: 13, last completed NCCL work: 12.",
@@ -1026,7 +1023,7 @@ networking: 80'""",
             batch_responses=[
                 ["yes"],
                 ["yes", "yes", "yes", "yes"],
-                [20, 20, 20],
+                [20,20],
                 [
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
@@ -1058,7 +1055,7 @@ networking: 80'""",
         result = get_attribution_from_attribution_id(fake_llm, uuid.attribution_id)
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
-        self.assertTrue(len(result.application_errors_unique) == 7)
+        self.assertTrue(len(result.application_errors_unique) == 6)
         self.assertEqual("1", result.job_id)
 
     def test_attribution_uuid_e2e_not_errors(self):

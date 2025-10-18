@@ -62,7 +62,7 @@ class ApplicationData:
         application_errors_list_full: list,
         application_errors_list_unique: list,
         tm_text_unique: list,
-        finished: bool,
+        finished: str,
         application_errors_list_iteration: list,
         traceback_dict: dict,
         training_started: str,

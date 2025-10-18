@@ -299,7 +299,8 @@ Restart Policy Decision Rules:
 10. Watchdog collective operation are secondary symptom or side effect of the issue is present, suggest "RESTART THE JOB IMMEDIATELY".
 11. If errors indicate a node failure (e.g., node crash, node offline, lost connection to node), these are likely intermittent — suggest "RESTART THE JOB IMMEDIATELY".
 12. If a segmentation fault or "address not mapped" error is identified, suggest "RESTART THE JOB IMMEDIATELY".
-13. insufficient GPU memory, CPU memory, disk resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
+13. Insufficient GPU memory, CPU memory, disk resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
+14. Insufficient GPU memory, CPU memory, disk resources is more critical than segmentation fault or "address not mapped" - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
 15. If errors involve missing files or randomized paths:
     - If the missing file is **not critical** (e.g., temporary path or cache), suggest "RESTART THE JOB IMMEDIATELY".
     - If the missing file is **related to the model or training process**, suggest "NOT RESTART THE JOB IMMEDIATELY".
@@ -573,11 +574,11 @@ Follow these instructions carefully:
 suggest_yes_checkpoint_stop = """
 Follow these instructions carefully:
 
-1. If there is explicit model corruption or checkpoint corruption — Suggest to NOT RESTART THE JOB IMMEDIATELY. (Highest priority)
-2. If there are permission, authentication, or access denied errors when writing or reading checkpoints — Suggest to NOT RESTART THE JOB IMMEDIATELY. (High priority)
+1. If there are permission, authentication, or access denied errors when writing or reading checkpoints — Suggest to NOT RESTART THE JOB IMMEDIATELY. Consider this instruction with high priority and critical.
+2. If there are errors indicating checkpointing issues related to the checkpoint destination directory (e.g., already exists, not empty, or inaccessible) — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 3. If restarting the job will not produce a new checkpoint (for example, the same errors are expected to reoccur) — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 4. If the cause is not explicitly clear or you are not 100% certain — Suggest to RESTART THE JOB IMMEDIATELY.
-
+5. Ignore issues from missing files with randomize file path.
 """
 
 suggest_yes_checkpoint_restart = """

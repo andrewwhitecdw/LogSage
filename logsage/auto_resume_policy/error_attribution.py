@@ -15,7 +15,6 @@
 
 import logging
 import re
-import time
 
 import pandas as pd
 from langchain_core.output_parsers import StrOutputParser
@@ -41,6 +40,7 @@ from logsage.auto_resume_policy.prompts import (
     cordon_node_global_template_num,
     suggest_no_checkpoint_restart,
     suggest_no_checkpoint_stop,
+    suggest_yes_checkpoint_restart,
     suggest_yes_checkpoint_stop,
     template_app_error_cat,
     template_compute_networking_prompt,
@@ -55,6 +55,7 @@ from logsage.auto_resume_policy.utils import (
     check_less_three,
     compress_application_log,
     compress_application_log_2,
+    compress_application_log_ordered,
     compress_application_log_ordered_cut,
     compress_application_log_ordered_user_rec,
     extract_attribution_explanation,  # .
@@ -62,6 +63,7 @@ from logsage.auto_resume_policy.utils import (
     get_not_hardware_regex_errors,
     node_to_rank,
     prepare_log_for_llm,
+    retry_operation,
     return_started_or_not_text,
     sanitize_log_text,
 )
@@ -118,54 +120,6 @@ def get_first_strings(tuples_list: list | None = None) -> tuple[list, list]:
             unique_templates[template] = string  # Store first occurrence
 
     return list(unique_templates.values()), list(unique_templates.keys())
-
-
-def retry_operation(operation, max_retries=5) -> str | list[str]:
-    """Helper function to retry batch operations with exponential backoff.
-
-    Args:
-        operation: Callable that performs the batch operation
-        max_retries: Maximum number of retry attempts
-
-    Returns:
-        Result of the operation if successful, empty list if all retries fail
-    """
-    attempt = 0
-    while attempt < max_retries:
-        try:
-            result = operation()
-            return result
-        except Exception as e:
-            attempt += 1
-            logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
-            if attempt == max_retries:
-                logger.error(LLM_ENDPOINT_FAILED)
-                return LLM_ENDPOINT_FAILED
-
-
-def retry_operation_sleep(operation, max_retries=5) -> str | list[str]:
-    """Helper function to retry batch operations with exponential backoff.
-
-    Args:
-        operation: Callable that performs the batch operation
-        max_retries: Maximum number of retry attempts
-
-    Returns:
-        Result of the operation if successful, empty list if all retries fail
-    """
-    attempt = 0
-    sleep = 1
-    while attempt < max_retries:
-        result = operation()
-        if result == LLM_ENDPOINT_FAILED:
-            attempt += 1
-            logger.warning(f"Sleeping {sleep}...")
-            time.sleep(sleep)
-            if attempt == max_retries:
-                logger.error(LLM_ENDPOINT_FAILED)
-                return LLM_ENDPOINT_FAILED
-        else:
-            return result
 
 
 def get_proposed_solution_cat(
@@ -331,10 +285,18 @@ def get_proposed_solution_policies(
     end_iteration = check_end_iteration(
         application_log, app_data.application_errors_list_iteration, app_data.iteration_patterns
     )
+
     if end_iteration:
-        if verbose:
-            return "RESTART IMMEDIATE", "The training continues after the errors", "", "", app_data.training_started
-        return "RESTART IMMEDIATE", "", "", "", app_data.training_started
+        application_log = compress_application_log_ordered(
+            app_data.application_errors_list_iteration,
+            app_data.traceback_dict.copy(),
+            CONTEXT_SIZE,
+        )
+
+    #if end_iteration:
+    #    if verbose:
+    #        return "RESTART IMMEDIATE", "The training continues after the errors", "", "", app_data.training_started
+    #    return "RESTART IMMEDIATE", "", "", "", app_data.training_started
     application_log = sanitize_log_text(application_log)
     if len(application_log) == 0:
         if verbose:
@@ -346,12 +308,12 @@ def get_proposed_solution_policies(
     logger.info(f"Checkpointing status: {app_data.checkpoint_saved}")
     logger.info(f"Training status: {app_data.training_started}")
 
-    if not app_data.checkpoint_saved or app_data.training_started == "JOB NOT STARTED":
+    if not app_data.checkpoint_saved and app_data.training_started == "JOB NOT STARTED":
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_stop
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_restart
     else:
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_stop
-        policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_restart
+        policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_restart
 
     # General instructions
     if app_data.training_started == "JOB STARTED" or app_data.checkpoint_saved:
@@ -382,7 +344,7 @@ def get_proposed_solution_policies(
     result_sol = retry_operation(lambda: app_sol_chain.invoke(template_policy_instructions))
 
     if result_sol == LLM_ENDPOINT_FAILED:
-        return LLM_ENDPOINT_FAILED, app_data.training_started
+        return LLM_ENDPOINT_FAILED, "", LLM_ENDPOINT_FAILED, "", app_data.training_started
 
     restart_or_stop = check_restart_or_stop(result_sol)
     # Regex pattern to extract the first occurrence after "Justification:" until the next newline or the end of text
@@ -427,6 +389,11 @@ def get_proposed_solution_policies(
 
         result_main_issue = retry_operation(lambda: main_issue_chain.invoke(template_main_issue))
 
+        if result_main_issue == LLM_ENDPOINT_FAILED:
+            result_main_issue = result_main_issue+", Use the main issue to explain the attribution."
+        else:
+            result_main_issue = ""
+
         intermittent = ""
         if "STOP" not in restart_or_stop:
             intermittent = "because the issue intermittent."
@@ -435,7 +402,7 @@ def get_proposed_solution_policies(
             f"""Provide attribution for the following errors:
                 These are the application errors: {application_log_user_rec}
                 It's recommended to: {restart_or_stop} to next job {intermittent}
-                {result_main_issue}, Use the main issue to explain the attribution.
+                {result_main_issue}
                 """
             + attribution_category_template
         )
@@ -452,7 +419,7 @@ def get_proposed_solution_policies(
         result_proposed_sol = retry_operation(lambda: prop_sol_chain.invoke(template_proposed_solution))
 
         if result_proposed_sol == LLM_ENDPOINT_FAILED:
-            return LLM_ENDPOINT_FAILED, LLM_ENDPOINT_FAILED, app_data.training_started
+            return LLM_ENDPOINT_FAILED, "", LLM_ENDPOINT_FAILED, "", app_data.training_started
 
     logger.info("Policy suggestion ended")
 
@@ -566,7 +533,7 @@ def categorize_errors(llm: ChatNVIDIA, unique_application_errors: list | None = 
     batch_answer = retry_operation(lambda: application_llm_categorization.batch(unique_application_errors_remain))
 
     if batch_answer == LLM_ENDPOINT_FAILED:
-        batch_answer = []
+        list(unique_application_errors_confidence.values())
 
     batch_conf = []
     for i, conf in enumerate(batch_answer):

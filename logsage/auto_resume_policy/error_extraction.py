@@ -52,39 +52,18 @@ from logsage.auto_resume_policy.utils import (
     convert_numbers_to_token,  # .
     create_batches_long,
     expand_context,
+    extract_answer,
     get_regex_errors,
     get_templating,
     get_templating_multiprocessing,
     remove_not_errors,
     replace_quoted_text_with_token,
+    retry_operation,
     return_not_benign,
 )
 
 # setup uvicorn logger
 logger = logging.getLogger(__name__)
-
-
-def retry_operation(operation, max_retries=5) -> str | list[str]:
-    """Helper function to retry batch operations with exponential backoff.
-
-    Args:
-        operation: Callable that performs the batch operation
-        max_retries: Maximum number of retry attempts
-
-    Returns:
-        Result of the operation if successful, empty list if all retries fail
-    """
-    attempt = 0
-    while attempt < max_retries:
-        try:
-            result = operation()
-            return result
-        except Exception as e:
-            attempt += 1
-            logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
-            if attempt == max_retries:
-                logger.error(LLM_ENDPOINT_FAILED)
-                return []
 
 
 def extract_ranks(lines: list | None = None) -> list:
@@ -509,6 +488,20 @@ def return_application_errors(
     # First error extraction
     iteration_answer_list = retry_operation(lambda: application_llm_iteration.batch(tm_text_iteration_check))
 
+    if iteration_answer_list == LLM_ENDPOINT_FAILED:
+        return ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique=tm_text,
+            finished="LLM_FAILURE",
+            application_errors_list_iteration=[],
+            traceback_dict=[],
+            training_started="no",
+            iteration_patterns=[],
+            checkpoint_saved="",
+        )
+
+
     tm_text_iteration_pattern_verify = []
     tm_text_iteration_verify = []
     for i, iteration_answer in enumerate(iteration_answer_list):
@@ -565,6 +558,19 @@ def return_application_errors(
 
     # First error extraction
     checkpointing_answer_list = retry_operation(lambda: application_llm_checkpointing.batch(checkpointing_lines))
+
+    if checkpointing_answer_list == LLM_ENDPOINT_FAILED:
+        return ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique=tm_text,
+            finished="LLM_FAILURE",
+            application_errors_list_iteration=[],
+            traceback_dict=[],
+            training_started="no",
+            iteration_patterns=[],
+            checkpoint_saved="",
+        )
 
     checkpointing_lines_verified = [
         checkpointing_lines[i] for i in range(len(checkpointing_lines)) if checkpointing_answer_list[i].lower() == "yes"
@@ -637,15 +643,25 @@ def return_application_errors(
         # First error extraction
         batch_answer = retry_operation(lambda: application_llm_error_extraction.batch(batch_list))
 
-        if len(batch_list) != 0 and len(batch_answer) == 0:
-            logger.error(LLM_ENDPOINT_FAILED)
+        if batch_answer == LLM_ENDPOINT_FAILED:
+            return ApplicationData(
+                application_errors_list_full=[],
+                application_errors_list_unique=[],
+                tm_text_unique=tm_text,
+                finished="LLM_FAILURE",
+                application_errors_list_iteration=[],
+                traceback_dict=[],
+                training_started="no",
+                iteration_patterns=[],
+                checkpoint_saved="",
+            )
 
         # Continue just with batches with errors
         errors_list = []
         errors_list_long = []
         batch_answer_tmp = []
         for i, answer in enumerate(batch_answer):
-            if "yes" in answer.lower():
+            if answer.lower() == "yes":
                 batch_answer_tmp.append(batch_list[i])
                 batch_errors = [line for line in batch_list[i].split("\n") if line.strip()]
                 errors_list.extend(batch_errors)
@@ -667,16 +683,28 @@ def return_application_errors(
 
         # Validate errors
         batch_answer = retry_operation(lambda: application_llm_error_extraction_validation.batch(errors_list))
-        if len(errors_list) != 0 and len(batch_answer) == 0:
-            logger.error(LLM_ENDPOINT_FAILED)
 
-        error_list_batch = [errors_list[i] for i in range(len(errors_list)) if "yes" in batch_answer[i].lower()]
+        if batch_answer == LLM_ENDPOINT_FAILED:
+            return ApplicationData(
+                application_errors_list_full=[],
+                application_errors_list_unique=[],
+                tm_text_unique=tm_text,
+                finished="LLM_FAILURE",
+                application_errors_list_iteration=[],
+                traceback_dict=[],
+                training_started="no",
+                iteration_patterns=[],
+                checkpoint_saved="",
+            )
+
+
+        error_list_batch = [errors_list[i] for i in range(len(errors_list)) if batch_answer[i].lower() == "yes"]
         benign_list_pattern_cache = [
-            dict_text_pattern[errors_list[i]] for i in range(len(errors_list)) if "no" in batch_answer[i].lower()
+            dict_text_pattern[errors_list[i]] for i in range(len(errors_list)) if batch_answer[i].lower() == "no"
         ]
 
         errors_list_pattern_cache = [
-            dict_text_pattern[errors_list[i]] for i in range(len(errors_list)) if "yes" in batch_answer[i].lower()
+            dict_text_pattern[errors_list[i]] for i in range(len(errors_list)) if batch_answer[i].lower() == "yes"
         ]
 
         for error_pattern in errors_list_pattern_cache:
@@ -702,7 +730,7 @@ def return_application_errors(
             application_errors_list_full=[],
             application_errors_list_unique=[],
             tm_text_unique=tm_text,
-            finished=False,
+            finished="NO_ERRORS",
             application_errors_list_iteration=[],
             traceback_dict=[],
             training_started="no",
@@ -730,11 +758,25 @@ def return_application_errors(
     unified_errors_list = unified_errors_list_temp
 
     error_flag = check_real_error(llm, unified_errors_list)
-    error_flag = "yes" in error_flag.lower()
+
+    if error_flag == LLM_ENDPOINT_FAILED:
+        return ApplicationData(
+            application_errors_list_full=[],
+            application_errors_list_unique=[],
+            tm_text_unique=tm_text,
+            finished="LLM_FAILURE",
+            application_errors_list_iteration=[],
+            traceback_dict=[],
+            training_started="no",
+            iteration_patterns=[],
+            checkpoint_saved="",
+        )
+
+    error_flag = error_flag.lower() == "yes"
 
     app_log_full = "\n\n".join(tm_text_original)
     finished = check_finished(app_log_full)
-    finished = "yes" in finished.lower()
+    finished = finished.lower() == "yes"
 
     checkpoint_saved = check_checkpoint(app_log_full) or len(checkpointing_lines_verified) > 0
 
@@ -795,15 +837,22 @@ def return_application_errors(
             if not ("slurmstepd" in line and "CANCELLED AT" in line and "DUE TO NODE FAILURE" not in line)
         )[-CONTEXT_SIZE:]
         crash_flag = check_crash(llm, filtered_text)
-        crash_flag = "yes" in crash_flag.lower()
 
-        slurmstepd_errors = tuple(
-            item[0]
-            for item in unified_errors_list
-            if "slurmstepd" in item[0] and ("CANCELLED AT" not in item[0] or "DUE TO NODE FAILURE" in item[0])
-        )
-        if len(slurmstepd_errors) > 0:
-            crash_flag = True
+        if crash_flag == LLM_ENDPOINT_FAILED:
+            return ApplicationData(
+                application_errors_list_full=[],
+                application_errors_list_unique=[],
+                tm_text_unique=tm_text,
+                finished="LLM_FAILURE",
+                application_errors_list_iteration=[],
+                traceback_dict=[],
+                training_started="no",
+                iteration_patterns=[],
+                checkpoint_saved="",
+            )
+        compressed_app = "\n".join(tm_text_original)
+        crash_flag = crash_flag.lower() == "yes" or ("slurmstepd" in compressed_app and ("CANCELLED AT" in compressed_app or "DUE TO NODE FAILURE" in compressed_app) and "DUE TO TIME LIMIT" not in compressed_app)
+
     else:
         crash_flag = False
 
@@ -814,7 +863,7 @@ def return_application_errors(
             application_errors_list_full=unified_errors_list,
             application_errors_list_unique=errors_list_unique,
             tm_text_unique=tm_text,
-            finished=finished,
+            finished="WITH_ERRORS",
             application_errors_list_iteration=unified_errors_iteration,
             traceback_dict=traceback_dict,
             training_started=training_started,
@@ -826,7 +875,7 @@ def return_application_errors(
         application_errors_list_full=[],
         application_errors_list_unique=errors_list_unique,
         tm_text_unique=tm_text,
-        finished=finished,
+        finished="NO_ERRORS",
         application_errors_list_iteration=unified_errors_iteration,
         traceback_dict=traceback_dict,
         training_started=training_started,
@@ -866,6 +915,8 @@ def check_crash(llm: ChatNVIDIA, application_log: str) -> str:
 
     result_app_error = retry_operation(lambda: application_app.invoke(template_application_error))
 
+    result_app_error = extract_answer(result_app_error)
+
     return result_app_error
 
 
@@ -903,5 +954,7 @@ def check_real_error(llm: ChatNVIDIA, application_errors_list_full: list | None 
     )
 
     result_app_error = retry_operation(lambda: application_app.invoke(template_application_error))
+
+    result_app_error = extract_answer(result_app_error)
 
     return result_app_error
