@@ -123,6 +123,7 @@ def get_first_strings(tuples_list: list | None = None) -> tuple[list, list]:
 
     return list(unique_templates.values()), list(unique_templates.keys())
 
+
 def get_attribution_infra(llm, app_data):
     application_log_user_rec, flag_remove = compress_application_log_ordered_user_rec(
         app_data.application_errors_list_iteration,
@@ -157,6 +158,7 @@ def get_attribution_infra(llm, app_data):
     attribution_dict = extract_attribution_explanation(result_proposed_sol)
 
     return attribution_dict
+
 
 def get_proposed_solution_cat(
     llm: ChatNVIDIA,
@@ -249,8 +251,8 @@ def get_proposed_solution_cat(
             auto_resume_explanation = result_isolation[0].split("\n")[1]
             if attribution:
                 attribution_dict = get_attribution_infra(llm, app_data)
-                attribution_output = attribution_dict['attribution']
-                attribution_explanation = attribution_dict['explanation']
+                attribution_output = attribution_dict["attribution"]
+                attribution_explanation = attribution_dict["explanation"]
 
         if verbose:
             result_output = (
@@ -351,7 +353,7 @@ def get_proposed_solution_policies(
     else:
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_stop
         if app_data.checkpoint_saved:
-            policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"]+="\n"+suggest_yes_checkpoint_stop_extension
+            policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] += "\n" + suggest_yes_checkpoint_stop_extension
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_restart
 
     # General instructions
@@ -906,16 +908,21 @@ def get_cordon_nodes(
                         result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose)
                         return result_sol
                 else:
-
                     attribution_output = ""
                     attribution_explanation = ""
 
                     if attribution:
                         attribution_dict = get_attribution_infra(llm, app_data)
-                        attribution_output = attribution_dict['attribution']
-                        attribution_explanation = attribution_dict['explanation']
+                        attribution_output = attribution_dict["attribution"]
+                        attribution_explanation = attribution_dict["explanation"]
 
-                    return "RESTART IMMEDIATE", "", attribution_output, attribution_explanation, app_data.training_started
+                    return (
+                        "RESTART IMMEDIATE",
+                        "",
+                        attribution_output,
+                        attribution_explanation,
+                        app_data.training_started,
+                    )
 
                 logger.info("Nodes cordoning ended")
                 return result_isolate

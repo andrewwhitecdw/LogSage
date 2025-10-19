@@ -362,9 +362,7 @@ def add_rank_in_beginning(tm_text: list | None = None) -> list:
     return new_lines
 
 
-def return_application_errors(
-    llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCache
-) -> ApplicationData:
+def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCache) -> ApplicationData:
     """Function returns application errors
 
     Args:
