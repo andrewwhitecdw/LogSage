@@ -1,3 +1,18 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """Test module for attribution_classes.py"""
 
 from collections import OrderedDict
@@ -121,10 +136,12 @@ class TestApplicationData:
             "application_errors_list_full": ["error1", "error2"],
             "application_errors_list_unique": ["error1"],
             "tm_text_unique": ["text1", "text2"],
-            "finished": "yes - completed",
+            "finished": True,
             "application_errors_list_iteration": [("error1", 1), ("error2", 2)],
             "traceback_dict": {"error1": "traceback1"},
             "training_started": "yes",
+            "iteration_patterns": [],
+            "checkpoint_saved": True,
         }
 
         app_data = ApplicationData(**test_data)
@@ -136,6 +153,7 @@ class TestApplicationData:
         assert app_data.application_errors_list_iteration == test_data["application_errors_list_iteration"]
         assert app_data.traceback_dict == test_data["traceback_dict"]
         assert app_data.training_started == test_data["training_started"]
+        assert app_data.checkpoint_saved == test_data["checkpoint_saved"]
 
 
 class TestErrorAttribution:

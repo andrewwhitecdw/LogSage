@@ -1,3 +1,18 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """Test module for utils.py"""
 
 import pytest
@@ -257,7 +272,7 @@ class TestIterationFunctions:
         ]
 
         # Get templates before last 2 iterations (before 300)
-        result = get_templates_before_last_n_iterations(tuples, 2)
+        result = get_templates_before_last_n_iterations(tuples, 2, [])
         assert "template1" not in result
         assert "template2" not in result
         assert "template3" not in result
@@ -325,12 +340,11 @@ class TestErrorFiltering:
 
     def test_get_regex_errors(self):
         """Test extracting errors using regex"""
-        errors = ["ERROR: File not found", "Warning: Low memory", "Error: System failure", "Info: Starting process"]
+        errors = ["cuda failure: ecc error", "ibv_modify_qp: device failed device", "net/ib link issue"]
 
         regex_errors = get_regex_errors(errors)
         # Should match ERROR and FATAL patterns
-        assert any("ERROR" in e for e in regex_errors)
-        assert any("Error" in e for e in regex_errors)
+        assert len(regex_errors) == 3
 
     def test_get_hardware_regex_errors(self):
         """Test extracting hardware errors"""

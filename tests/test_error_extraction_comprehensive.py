@@ -1,3 +1,18 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """Comprehensive test module for error_extraction.py"""
 
 from unittest.mock import patch
@@ -111,17 +126,19 @@ class TestEdgeCases:
                 application_errors_list_full=[],
                 application_errors_list_unique=[],
                 tm_text_unique=[],
-                finished="yes - no content",
+                finished=True,
                 application_errors_list_iteration=[],
                 traceback_dict={},
                 training_started="no",
+                iteration_patterns=[],
+                checkpoint_saved=True,
             )
             mock_return.return_value = mock_app_data
 
             result = mock_return([], "empty.log")
 
             assert result.application_errors_list_full == []
-            assert result.finished == "yes - no content"
+            assert result.finished
 
     def test_malformed_log_lines(self):
         """Test handling malformed log lines"""
