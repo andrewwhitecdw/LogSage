@@ -552,7 +552,7 @@ class TestLLMOutput(unittest.TestCase):
             "372: [rank372]: RuntimeError: Missingta = map_fun()",
             "368: [rank368]: RuntimeError: Missing key in checkpoint state_dict: embeddin[rank373]: Traceback (most recent call last):",
         ]
-        app_data = return_application_errors(fake_llm, log_lines, cache_dict, True)
+        app_data = return_application_errors(fake_llm, log_lines, cache_dict)
 
         self.assertEqual(len(app_data.application_errors_list_unique) == 12, True)
 

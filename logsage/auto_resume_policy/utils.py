@@ -1585,3 +1585,4 @@ def extract_answer(text: str) -> str:
     cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
     # Strip whitespace and return the remaining text
     return cleaned.strip()
+

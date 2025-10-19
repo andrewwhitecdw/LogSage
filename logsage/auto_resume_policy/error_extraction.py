@@ -363,7 +363,7 @@ def add_rank_in_beginning(tm_text: list | None = None) -> list:
 
 
 def return_application_errors(
-    llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCache, error_llm: bool = False
+    llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCache
 ) -> ApplicationData:
     """Function returns application errors
 
@@ -628,7 +628,7 @@ def return_application_errors(
     batch_list = []
 
     # Create batches for errors extraction based LLM
-    if len(tm_text_llm) > 0 and error_llm:
+    if len(tm_text_llm) > 0:
         batch_list, batch_list_pattern, batch_list_long = create_batches_long(
             tm_text_llm, tm_text_llm_pattern, max_batch_length=BATCH_WIDTH
         )

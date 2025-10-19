@@ -220,9 +220,9 @@ Restart Policy Decision Rules:
 8. NCCL collective operation errors are typically minor and intermittent — suggest "RESTART THE JOB IMMEDIATELY".
 9. If the errors indicate a collective operation timeout in NCCL, suggest "RESTART THE JOB IMMEDIATELY".
 10. NCCL watchdog errors have lower importance than other errors, suggest "RESTART THE JOB IMMEDIATELY".
-11. Watchdog collective operation timeouts have lower importance suggest "RESTART THE JOB IMMEDIATELY".
+11. Watchdog collective operation timeouts have lower importance.
 12. NCCL watchdog errors and collective operation timeout likely due to a synchronization issue or a problem with the underlying communication infrastructure hence restarting the job immediately is recommended  — Suggest to RESTART THE JOB IMMEDIATELY.
-13. Watchdog collective operation are secondary symptom or side effect of the issue is present, suggest "RESTART THE JOB IMMEDIATELY".
+13. Watchdog collective operation are secondary symptom or side effect, identify the primary cause, and use it to suggest the policy.
 14. If errors indicate a node failure (e.g., node crash, node offline, lost connection to node), these are likely intermittent — suggest "RESTART THE JOB IMMEDIATELY".
 15. If a segmentation fault or "address not mapped" error is identified, suggest "RESTART THE JOB IMMEDIATELY".
 17. If errors involve missing files or randomized paths:
@@ -259,9 +259,9 @@ Restart Policy Decision Rules:
 8. NCCL collective operation errors are typically minor and intermittent — suggest "RESTART THE JOB IMMEDIATELY".
 9. If the errors indicate a collective operation timeout in NCCL, suggest "RESTART THE JOB IMMEDIATELY".
 10. NCCL watchdog errors have lower importance than other errors, suggest "RESTART THE JOB IMMEDIATELY".
-11. Watchdog collective operation timeouts have lower importance suggest "RESTART THE JOB IMMEDIATELY".
+11. Watchdog collective operation timeouts have lower importance.
 12. NCCL watchdog errors and collective operation timeout likely due to a synchronization issue or a problem with the underlying communication infrastructure hence restarting the job immediately is recommended  — Suggest to RESTART THE JOB IMMEDIATELY.
-13. Watchdog collective operation are secondary symptom or side effect of the issue is present, suggest "RESTART THE JOB IMMEDIATELY".
+13. Watchdog collective operation are secondary symptom or side effect, identify the primary cause, and use it to suggest the policy.
 14. If errors indicate a node failure (e.g., node crash, node offline, lost connection to node), these are likely intermittent — suggest "RESTART THE JOB IMMEDIATELY".
 15. If a segmentation fault or "address not mapped" error is identified, suggest "RESTART THE JOB IMMEDIATELY".
 17. If errors involve missing files or randomized paths:
@@ -294,9 +294,9 @@ Restart Policy Decision Rules:
 5. NCCL collective operation errors are typically minor and intermittent — suggest "RESTART THE JOB IMMEDIATELY".
 6. If the errors indicate a collective operation timeout in NCCL, suggest "RESTART THE JOB IMMEDIATELY".
 7. NCCL watchdog errors have lower importance than other errors, suggest "RESTART THE JOB IMMEDIATELY".
-8. Watchdog collective operation timeouts have lower importance suggest "RESTART THE JOB IMMEDIATELY".
+8. Watchdog collective operation timeouts have lower importance.
 9. NCCL watchdog errors and collective operation timeout likely due to a synchronization issue or a problem with the underlying communication infrastructure hence restarting the job immediately is recommended  — Suggest to RESTART THE JOB IMMEDIATELY.
-10. Watchdog collective operation are secondary symptom or side effect of the issue is present, suggest "RESTART THE JOB IMMEDIATELY".
+10. Watchdog collective operation are secondary symptom or side effect, identify the primary cause, and use it to suggest the policy.
 11. If errors indicate a node failure (e.g., node crash, node offline, lost connection to node), these are likely intermittent — suggest "RESTART THE JOB IMMEDIATELY".
 12. If a segmentation fault or "address not mapped" error is identified, suggest "RESTART THE JOB IMMEDIATELY".
 13. Insufficient GPU memory, CPU memory, disk resources - Suggest to NOT RESTART THE JOB IMMEDIATELY, Don't suggest to RESTART THE JOB IMMEDIATELY.
@@ -538,7 +538,7 @@ Follow these instructions carefully:
 3. If there are explicit persistent storage or I/O issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 4. If there are explicit checkpoint saving or directory write errors — Suggest to NOT RESTART THE JOB IMMEDIATELY, as restarting may not resolve the issue.
 6. If there are explicit permission denied or unauthorized access — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
-7. If there is an explicit data corruption that restarting cannot fix — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+7. If there is an explicit data corruption, invalid data and incorrect data formatting that restarting cannot fix — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 8. If there is an explicit missing or unavailable data — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 9. If there is a missing file **related to the model or training process** is critical, suggest "NOT RESTART THE JOB IMMEDIATELY".
 10. If there is a missing file **preventing to initiate the model or training process** is critical, suggest "NOT RESTART THE JOB IMMEDIATELY".
@@ -563,22 +563,18 @@ Follow these instructions carefully:
 10. If there are Collective operation timeouts in NCCL communication — Suggest to RESTART THE JOB IMMEDIATELY.
 """
 
-"""
-9. If there are Communication issues between nodes that are not terminal — Suggest to RESTART THE JOB IMMEDIATELY.
-10. If there are Connection resets and socket timeouts — Suggest to RESTART THE JOB IMMEDIATELY.
-11. If there are Configuration-related communication issues — Suggest to RESTART THE JOB IMMEDIATELY.
-12. If there are Collective operation synchronization issues between nodes — Suggest to RESTART THE JOB IMMEDIATELY.
-13. If there are recvBytes exceptions — Suggest to RESTART THE JOB IMMEDIATELY.
-"""
-
 suggest_yes_checkpoint_stop = """
 Follow these instructions carefully:
 
-1. If there are permission, authentication, or access denied errors when writing or reading checkpoints — Suggest to NOT RESTART THE JOB IMMEDIATELY. Consider this instruction with high priority and critical.
-2. If there are errors indicating checkpointing issues related to the checkpoint destination directory (e.g., already exists, not empty, or inaccessible) — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+1. If there are explicit failures while saving or loading checkpoints (paths or logs mentioning keywords such as checkpoint, ckpt, model.save, load_state_dict, or similar) due to permission, authentication, or access denied errors — Suggest to NOT RESTART THE JOB IMMEDIATELY. (High priority and critical instruction.)
+2. If there are explicit errors indicating checkpointing issues related to the checkpoint destination directory (e.g., already exists, not empty, or inaccessible) — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 3. If restarting the job will not produce a new checkpoint (for example, the same errors are expected to reoccur) — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 4. If the cause is not explicitly clear or you are not 100% certain — Suggest to RESTART THE JOB IMMEDIATELY.
 5. Ignore issues from missing files with randomize file path.
+"""
+
+suggest_yes_checkpoint_stop_extension = """
+6. If the are permission, authentication, or access denied errors occur in the following cases: e.g., dataset loading, data fetching, caching, preprocessing, or non-checkpoint I/O — Suggest to RESTART THE JOB IMMEDIATELY.
 """
 
 suggest_yes_checkpoint_restart = """
@@ -592,7 +588,7 @@ Follow these instructions carefully:
 6. If there is a collective operation timeouts in NCCL communication — Suggest to RESTART THE JOB IMMEDIATELY.
 7. If there is a push/receive or expected-receive mismatches — Suggest to RESTART THE JOB IMMEDIATELY.
 8. If there is a insufficient GPU memory, CPU memory, or disk resources — Suggest to RESTART THE JOB IMMEDIATELY.
-9. If there is a data missing, data corruption, or bad formatting — Suggest to NOT RESTART THE JOB IMMEDIATELY.
+9. If there is a data missing, data corruption, or bad formatting — Suggest to RESTART THE JOB IMMEDIATELY.
 10. If there is a race conditions or resource busy states — Suggest to RESTART THE JOB IMMEDIATELY.
 11. If there are numerical instability or transient hardware issues — Suggest to RESTART THE JOB IMMEDIATELY.
 12. If there are Networking or InfiniBand connectivity issues — Suggest to RESTART THE JOB IMMEDIATELY.
@@ -623,7 +619,8 @@ Your output should be a clear, actionable explanation of the steps needed to res
 attribution_category_template = """
 Please identify the most critical error and attribute it into one or two of the following categories, if applicable.
 If two categories are clearly relevant, include both.
-Infrastructure – e.g., GPU/CPU/NIC hardware failures, ECC error, PCIe or I/O controller issues, networking problems, database connectivity failures, link instability.
+Watchdog collective operation timeouts are secondary symptom or side effect, identify the primary cause, and use it to suggest the policy.
+Infrastructure – e.g., GPU, CPU, NIC hardware failures, ECC error, PCIe or I/O controller issues, networking problems, database connectivity failures, link instability.
 Data – e.g., data formatting issues, corrupted data.
 Model – e.g., incorrect model hyperparameters, invalid model structure, exploding gradients.
 Configuration – e.g., incorrect job or application configuration.
@@ -638,6 +635,17 @@ Missing files/variables – e.g., missing checkpoints, dataset files, or require
 This is the output format:
 '
 Attribution: <attribution>
+Explanation: <explanation>
+'
+"""
+
+attribution_infra_template = """
+Please identify the most critical error and attribute it as an infrastructure.
+Infrastructure – e.g., GPU, CPU, NIC hardware failures, ECC error, PCIe or I/O controller issues, networking problems, database connectivity failures, link instability.
+
+This is the output format:
+'
+Attribution: Infrastructure
 Explanation: <explanation>
 '
 """

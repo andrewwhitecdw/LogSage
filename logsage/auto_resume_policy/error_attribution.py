@@ -34,6 +34,7 @@ from logsage.auto_resume_policy.consts import (
 )
 from logsage.auto_resume_policy.prompts import (
     attribution_category_template,
+    attribution_infra_template,
     cordon_node_global_1o1_template_notnum,  # .
     cordon_node_global_1o1_template_num,
     cordon_node_global_template_notnum,
@@ -42,6 +43,7 @@ from logsage.auto_resume_policy.prompts import (
     suggest_no_checkpoint_stop,
     suggest_yes_checkpoint_restart,
     suggest_yes_checkpoint_stop,
+    suggest_yes_checkpoint_stop_extension,
     template_app_error_cat,
     template_compute_networking_prompt,
     template_hardware_category_prompt,
@@ -121,6 +123,40 @@ def get_first_strings(tuples_list: list | None = None) -> tuple[list, list]:
 
     return list(unique_templates.values()), list(unique_templates.keys())
 
+def get_attribution_infra(llm, app_data):
+    application_log_user_rec, flag_remove = compress_application_log_ordered_user_rec(
+        app_data.application_errors_list_iteration,
+        app_data.traceback_dict,
+        app_data.iteration_patterns,
+        app_data.training_started,
+        CONTEXT_SIZE,
+    )
+    application_log_user_rec = sanitize_log_text(application_log_user_rec)
+
+    template_proposed_solution = (
+        f"""Provide attribution for the following errors:
+            These are the application errors: {application_log_user_rec}
+            """
+        + attribution_infra_template
+    )
+
+    prompt_prop_sol = PromptTemplate.from_template(template_proposed_solution)
+
+    prop_sol_chain = (
+        {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
+        | prompt_prop_sol
+        | llm
+        | StrOutputParser()
+    )
+
+    result_proposed_sol = retry_operation(lambda: prop_sol_chain.invoke(template_proposed_solution))
+
+    if result_proposed_sol == LLM_ENDPOINT_FAILED:
+        return {"attribution": "", "explanation": ""}
+
+    attribution_dict = extract_attribution_explanation(result_proposed_sol)
+
+    return attribution_dict
 
 def get_proposed_solution_cat(
     llm: ChatNVIDIA,
@@ -212,8 +248,9 @@ def get_proposed_solution_cat(
             auto_resume_output = result_isolation[0].split("\n")[0]
             auto_resume_explanation = result_isolation[0].split("\n")[1]
             if attribution:
-                attribution_output = "Infrastructure"
-                attribution_explanation = ""
+                attribution_dict = get_attribution_infra(llm, app_data)
+                attribution_output = attribution_dict['attribution']
+                attribution_explanation = attribution_dict['explanation']
 
         if verbose:
             result_output = (
@@ -313,6 +350,8 @@ def get_proposed_solution_policies(
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_restart
     else:
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_stop
+        if app_data.checkpoint_saved:
+            policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"]+="\n"+suggest_yes_checkpoint_stop_extension
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_restart
 
     # General instructions
@@ -353,7 +392,6 @@ def get_proposed_solution_policies(
     # Find the first match
     match = re.search(pattern, result_sol)
 
-    # If a match is found, print the justification
     justification = ""
     if match:
         justification = match.group(1)
@@ -868,7 +906,16 @@ def get_cordon_nodes(
                         result_sol = get_proposed_solution_policies(llm, POLICIES, app_data, attribution, verbose)
                         return result_sol
                 else:
-                    return "RESTART IMMEDIATE", "", "Infrastructure", "", app_data.training_started
+
+                    attribution_output = ""
+                    attribution_explanation = ""
+
+                    if attribution:
+                        attribution_dict = get_attribution_infra(llm, app_data)
+                        attribution_output = attribution_dict['attribution']
+                        attribution_explanation = attribution_dict['explanation']
+
+                    return "RESTART IMMEDIATE", "", attribution_output, attribution_explanation, app_data.training_started
 
                 logger.info("Nodes cordoning ended")
                 return result_isolate

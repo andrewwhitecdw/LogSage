@@ -48,7 +48,6 @@ class Config:
     # TODO: are we using these env variables at all?
     ATTRIBUTION = os.environ.get("LOGSAGE_ATTRIBUTION", "true").lower() == "true"
     VERBOSE = os.environ.get("LOGSAGE_VERBOSE", "true").lower() == "true"
-    ERROR_LLM = os.environ.get("LOGSAGE_ERROR_LLM", "true").lower() == "true"
     ISOLATION = os.environ.get("LOGSAGE_ISOLATION", "true").lower() == "true"
     NVIDIA_API_KEY: str = os.environ.get("NVIDIA_API_KEY", "")
 
@@ -61,12 +60,11 @@ def get_llm():
     return ChatNVIDIA(model=llm_model, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
 
 
-def get_attribution_from_file(log_path, error_llm, isolation, attribution, verbose):
+def get_attribution_from_file(log_path, isolation, attribution, verbose):
     """Function to return application logs errors and resume policy
 
     Args:
         log_path: Path to the log file
-        error_llm: Enable LLM error extraction
         isolation: Enable isolation mode
         attribution: Enable attribution analysis
         verbose: Enable verbose output
@@ -85,7 +83,7 @@ def get_attribution_from_file(log_path, error_llm, isolation, attribution, verbo
     with open(log_path, encoding="latin-1") as f:
         log_lines = f.readlines()
 
-    app_data = return_application_errors(llm, log_lines, cache_dict, error_llm)
+    app_data = return_application_errors(llm, log_lines, cache_dict)
     application_errors_full = [error[0] for error in app_data.application_errors_list_full]
 
     if len(app_data.application_errors_list_full) == 0:
@@ -149,7 +147,7 @@ def get_attribution_from_logs(
     try:
         logger.info("Starting job processing")
 
-        app_data = return_application_errors(llm, log_lines, cache_dict, config.ERROR_LLM)
+        app_data = return_application_errors(llm, log_lines, cache_dict)
         application_errors_full = [error[0] for error in app_data.application_errors_list_full]
 
         if len(app_data.application_errors_list_full) == 0:
@@ -233,7 +231,7 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
         logs_dict.pop(attribution_id, None)
         attributionid_jobid_dict.pop(attribution_id, None)
 
-        app_data = return_application_errors(llm, log_lines, cache_dict, config.ERROR_LLM)
+        app_data = return_application_errors(llm, log_lines, cache_dict)
         application_errors_full = [error[0] for error in app_data.application_errors_list_full]
 
         if not application_errors_full:
@@ -345,13 +343,11 @@ def main():
     # NVRx params:
     # ATTRIBUTION = False
     # VERBOSE = False
-    # ERROR_LLM = False
     # ISOLATION = False
 
     parser = argparse.ArgumentParser(description="Run attribution analysis on logs.")
 
     parser.add_argument("filepath", type=str, help="Path to the log file")
-    parser.add_argument("--error-llm", action="store_true", help="Enable ERROR_LLM")
     parser.add_argument("--isolation", action="store_true", help="Enable ISOLATION")
     parser.add_argument("--attribution", action="store_true", help="Enable ATTRIBUTION")
     parser.add_argument("--verbose", action="store_true", help="Enable VERBOSE output")
@@ -361,7 +357,6 @@ def main():
     # Call your function with parsed args
     attribution = get_attribution_from_file(
         args.filepath,
-        args.error_llm,
         args.isolation,
         args.attribution,
         args.verbose,
@@ -370,19 +365,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    #
-    # ATTRIBUTION = False
-    # VERBOSE = True
-    # ERROR_LLM = False
-    # ISOLATION = False
-    # import time
-    #
-    # s_t = time.time()
-    # attribution = get_attribution_from_file(
-    #     "/Users/helisha/Documents/nvidia_projects/thermal_poc/3B_hybrid_moe_25T_phase1_5725741_date_25-09-18_time_13-55-09.log",
-    #     ERROR_LLM,
-    #     ISOLATION,
-    #     ATTRIBUTION,
-    #     VERBOSE,
-    # )
-    # logger.info(f"TIME: {time.time() - s_t}")
