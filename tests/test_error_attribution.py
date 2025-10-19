@@ -534,7 +534,7 @@ class TestLLMOutput(unittest.TestCase):
         """Test when the log contains errors - identifies all the errors"""
         fake_llm = FakeListLLM(
             batch_responses=[["no", "no"], ["yes"], ["yes"] * 8],
-            invoke_response="yes",
+            invoke_response=["yes","yes"],
         )
 
         cache_dict = LRUCache(1_000_000)
@@ -787,7 +787,7 @@ class TestLLMOutput(unittest.TestCase):
             batch_responses=[
                 ["yes"],
                 ["yes", "yes", "yes", "yes"],
-                [20, 20, 20],
+                ["20"],
                 [
                     "Confidence: 100, Nodes: node322, 100.126.14.113",
                     "Confidence: 100, Nodes: node322, 100.126.14.113",

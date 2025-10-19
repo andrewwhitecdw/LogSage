@@ -18,6 +18,7 @@ import ipaddress
 import logging
 import re
 import string
+import time
 from collections import Counter, defaultdict
 from functools import lru_cache
 from multiprocessing import Pool, cpu_count
@@ -91,6 +92,7 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
             if attempt == max_retries:
                 logger.error(LLM_ENDPOINT_FAILED)
                 return LLM_ENDPOINT_FAILED
+            time.sleep(0.5)
 
 
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:

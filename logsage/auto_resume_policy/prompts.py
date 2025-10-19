@@ -60,6 +60,7 @@ Rules:
     - `"NCCL::watchdogHandler()"`
     - `"NET/IB : Got async event : client reregistration"`
     - `"NET/IB : Got async event : port active"`
+    - `"NET/IB : Got async event : port error"`
 12. Return **"yes"** for **Slurm** issues (not excluded by other rules).
 13. Return **"no"** if the line only contains a node name and file path (e.g., `<nodename> <filepath>`).
 14. If no log is provided, return **"no"**.
@@ -536,7 +537,8 @@ Follow these instructions carefully:
 1. If there are explicit configuration or model parameter issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 2. If there are explicit coding or programming issues — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 3. If there are explicit persistent storage or I/O issues — Suggest to NOT RESTART THE JOB IMMEDIATELY.
-4. If there are explicit checkpoint saving or directory write errors — Suggest to NOT RESTART THE JOB IMMEDIATELY, as restarting may not resolve the issue.
+4. If there are explicit failures while saving checkpoints (paths or logs mentioning keywords such as checkpoint, ckpt, model.save, load_state_dict, or similar) due to permission, authentication, or access denied errors — Suggest to NOT RESTART THE JOB IMMEDIATELY. (High priority and critical instruction.)
+5. If there are explicit errors indicating checkpointing issues related to the checkpoint destination directory (e.g., already exists, not empty, or inaccessible) — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 6. If there are explicit permission denied or unauthorized access — Suggest to NOT RESTART THE JOB IMMEDIATELY. This instruction has higher priority.
 7. If there is an explicit data corruption, invalid data and incorrect data formatting that restarting cannot fix — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 8. If there is an explicit missing or unavailable data — Suggest to NOT RESTART THE JOB IMMEDIATELY.
@@ -566,7 +568,7 @@ Follow these instructions carefully:
 suggest_yes_checkpoint_stop = """
 Follow these instructions carefully:
 
-1. If there are explicit failures while saving or loading checkpoints (paths or logs mentioning keywords such as checkpoint, ckpt, model.save, load_state_dict, or similar) due to permission, authentication, or access denied errors — Suggest to NOT RESTART THE JOB IMMEDIATELY. (High priority and critical instruction.)
+1. If there are explicit failures while saving checkpoints (paths or logs mentioning keywords such as checkpoint, ckpt, model.save, load_state_dict, or similar) due to permission, authentication, or access denied errors — Suggest to NOT RESTART THE JOB IMMEDIATELY. (High priority and critical instruction.)
 2. If there are explicit errors indicating checkpointing issues related to the checkpoint destination directory (e.g., already exists, not empty, or inaccessible) — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 3. If restarting the job will not produce a new checkpoint (for example, the same errors are expected to reoccur) — Suggest to NOT RESTART THE JOB IMMEDIATELY.
 4. If the cause is not explicitly clear or you are not 100% certain — Suggest to RESTART THE JOB IMMEDIATELY.
@@ -574,7 +576,7 @@ Follow these instructions carefully:
 """
 
 suggest_yes_checkpoint_stop_extension = """
-6. If the are permission, authentication, or access denied errors occur in the following cases: e.g., dataset loading, data fetching, caching, preprocessing, or non-checkpoint I/O — Suggest to RESTART THE JOB IMMEDIATELY.
+6. If the are permission, authentication, or access denied errors happens in the following cases: e.g., dataset loading or non-checkpoint I/O — Suggest to RESTART THE JOB IMMEDIATELY. Is a terminal cases but still the a new checkpoint produced.
 """
 
 suggest_yes_checkpoint_restart = """
