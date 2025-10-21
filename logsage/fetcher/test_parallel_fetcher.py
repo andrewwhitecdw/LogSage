@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import pandas as pd
 
 # Import the get_job_info function from logsage_fetcher
-from logsage.fetcher.es_client import get_job_info
+from logsage.fetcher.logsage_fetcher import get_job_info
 
 
 def test_sequential_fetching(df):
@@ -177,7 +177,7 @@ def main():
 
     # Compare first parallel result with others
     if len(results) > 1:
-        base_key = list(results.keys())[0]
+        base_key = next(iter(results.keys()))
         base_result = results[base_key]
 
         for key, result in results.items():

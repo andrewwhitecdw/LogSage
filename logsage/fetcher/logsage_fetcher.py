@@ -17,10 +17,10 @@ from logsage.fetcher.es_client import index_data_to_es
 
 
 # Set the API endpoints
-url_notifications = "http://localhost:8082/notifications"
-# url_notifications = "http://warthog-notifications:8080/notifications"
-url_job_status = "http://localhost:8081/job_status"
-# url_job_status = f"http://job-manager:8080/job_status/{job_id}?job_attempt_index={job_attempt}"
+# url_notifications = "http://localhost:8082/notifications"
+url_notifications = "http://warthog-notifications:8080/notifications"
+# url_job_status = "http://localhost:8081/job_status"
+url_job_status = f"http://job-manager:8080/job_status/{job_id}?job_attempt_index={job_attempt}"
 
 # For local dev
 # kubectl -n ai-efficiency-aws-iad-prod port-forward svc/job-manager 8081:8080
@@ -82,7 +82,7 @@ def get_job_info(job_id, job_attempt):
     """
     url = f"{url_job_status}/{job_id}?job_attempt_index={job_attempt}"
 
-    response = requests.get(url)
+    response = requests.get(url, timeout=30)
     response.raise_for_status()
     data = response.json()
 
@@ -230,7 +230,7 @@ def fetch_notifications_for_window(created_after, created_before, limit=NOTIFICA
     # Query parameters for time window
     params = {"created_after": created_after, "created_before": created_before, "limit": limit}
 
-    response = requests.get(url_notifications, params=params)
+    response = requests.get(url_notifications, params=params, timeout=30)
     response.raise_for_status()
 
     notifications = response.json()

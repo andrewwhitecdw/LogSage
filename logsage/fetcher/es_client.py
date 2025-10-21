@@ -112,7 +112,7 @@ def index_data_to_es(records, max_workers=10):
 
         # Process completed futures
         for future in as_completed(future_to_record):
-            success, record_id = future.result()
+            success, _ = future.result()
             if success:
                 count += 1
             else:
