@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 # Initialize caches and dictionaries
 cache_dict = LRUCache(1_000_000)
-cache_user_dict = []
+cache_user_dict = {}
 # TODO: Consider thread safety for global mutable state.
 logs_dict: dict[str, list[str]] = {}
 attributionid_jobid_dict: dict[str, str] = {}
