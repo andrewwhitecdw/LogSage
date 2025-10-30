@@ -21,6 +21,8 @@ from functools import lru_cache
 from fastapi import Depends, FastAPI, HTTPException
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
+from logsage.auto_resume_policy.utils import handle_text_file
+
 try:
     from importlib.metadata import version
 
@@ -39,7 +41,7 @@ from logsage.auto_resume_policy.attribution_classes import (
     NewAttributionRequest,
 )
 from logsage.auto_resume_policy.config import Settings
-from logsage.auto_resume_policy.consts import llm_model
+from logsage.auto_resume_policy.consts import llm_model, list_llms
 from logsage.auto_resume_policy.log_sage import (
     append_logs,
     generate_attribution_id,
@@ -99,7 +101,12 @@ app = FastAPI(
 @lru_cache
 def get_llm():
     """Get cached LLM instance."""
-    return ChatNVIDIA(model=llm_model, api_key=config.nvidia_api_key, top_p=1, top_k=1, temperature=0, seed=0)
+
+    model_name = handle_text_file(mode="read")
+    if model_name not in list_llms:
+        model_name = llm_model
+
+    return ChatNVIDIA(model=model_name, api_key=config.nvidia_api_key, top_p=1, top_k=1, temperature=0, seed=0)
 
 
 @app.on_event("startup")

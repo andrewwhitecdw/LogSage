@@ -16,15 +16,22 @@
 BATCH_WIDTH = 1000  # Numbers of tokens per batch
 CONTEXT_SIZE = 100_000  # Max token context length for LLM analysis window
 BATCH_LLM_CALLS = 50  # Max concurrent LLM calls
-NUMBER_LAST_LINES = -1  # Use -1 to process all lines
+NUMBER_LAST_LINES = 1_000_000  # Use -1 to process all lines
 
 DOMAIN_SIZE = 8  # Number of GPUs per domain (Hopper: 8, Blackwell: 4)
 ISOLATION_COUNT = 2  # Maximum number of nodes to isolate upon hardware failure
 
+XSS_FILTERING = True
+
+TIMEOUT_SECONDS = 1  # customize as needed
+
 llm_model = "nvdev/meta/llama-3.3-70b-instruct"  # Default model for log attribution
 
+list_llms = ["nvdev/meta/llama-3.3-70b-instruct","nvdev/meta/llama-3.1-70b-instruct","nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"]
+
 ERROR_WORDS = [
-    "runtimeerror:nvonly",
+    "runtimeerror:",
+    "nvonly",
     "ibv_modify_qp",
     "nccl warn",
     "net/ib",
@@ -34,7 +41,6 @@ ERROR_WORDS = [
     "cuda failure",
     "segmentation fault",
     "userbuffers.cu",
-    "pushrecv",
 ]
 
 HARDWARE_WORDS = [
@@ -47,7 +53,7 @@ HARDWARE_WORDS = [
     "NET/IB : Unable to open device",
     "Failed to initialize rdma protocol",
     "NET/IB : Got async event : local catastrophic error",
-    "NVML: Failed to get usage(999): Unknown Error",
+    "NVML: Failed to get usage",
 ]
 
 NOT_HARDWARE_WORDS = [

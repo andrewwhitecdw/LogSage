@@ -28,19 +28,21 @@ from logsage.auto_resume_policy.attribution_classes import (
     ErrorAttributionWithJobId,
     LRUCache,
 )
-from logsage.auto_resume_policy.consts import llm_model
+from logsage.auto_resume_policy.consts import llm_model, XSS_FILTERING
 from logsage.auto_resume_policy.error_attribution import get_proposed_solution_cat
 from logsage.auto_resume_policy.error_extraction import return_application_errors
-from logsage.auto_resume_policy.utils import sanitize_xss
+from logsage.auto_resume_policy.utils import sanitize_xss, handle_text_file
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
 # Initialize caches and dictionaries
 cache_dict = LRUCache(1_000_000)
+cache_user_dict = []
 # TODO: Consider thread safety for global mutable state.
 logs_dict: dict[str, list[str]] = {}
 attributionid_jobid_dict: dict[str, str] = {}
+attributionid_userid_dict: dict[str, str] = {}
 
 
 # App configuration
@@ -57,7 +59,12 @@ config = Config()
 
 def get_llm():
     """Get LLM instance."""
-    return ChatNVIDIA(model=llm_model, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
+
+    model_name = handle_text_file(mode="read")
+    if model_name == "ExceptionFile":
+        model_name = llm_model
+
+    return ChatNVIDIA(model=model_name, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
 
 
 def get_attribution_from_file(log_path, isolation, attribution, verbose):
@@ -77,7 +84,6 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
 
     llm = get_llm()
 
-    attribution_output = {"attribution": {}}
     logger.info("Error extraction started")
 
     with open(log_path, encoding="latin-1") as f:
@@ -86,11 +92,19 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
     app_data = return_application_errors(llm, log_lines, cache_dict)
     application_errors_full = [error[0] for error in app_data.application_errors_list_full]
 
+    if XSS_FILTERING:
+        application_errors_list_unique = [
+            sanitize_xss(error)
+            for error in app_data.application_errors_list_unique
+        ]
+    else:
+        application_errors_list_unique = app_data.application_errors_list_unique
+
     if len(app_data.application_errors_list_full) == 0:
         logger.info("Error not found")
         return ErrorAttribution(
             application_errors_full=[],
-            application_errors_unique=app_data.application_errors_list_unique,
+            application_errors_unique=application_errors_list_unique,
             syslogs_errors_full=[],
             syslogs_errors_unique=[],
             auto_resume="",
@@ -106,14 +120,13 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
 
     logger.info(auto_resume_output)
 
-    application_errors_list_unique = [
-        sanitize_xss(error, remove_all_tags=False) for error in app_data.application_errors_list_unique
-    ]
-    application_errors_full = [sanitize_xss(error, remove_all_tags=False) for error in application_errors_full]
-    auto_resume_output = sanitize_xss(auto_resume_output, remove_all_tags=False)
-    auto_resume_verbose = sanitize_xss(auto_resume_verbose, remove_all_tags=False)
-    attribution_output = sanitize_xss(attribution_output, remove_all_tags=False)
-    attribution_verbose = sanitize_xss(attribution_verbose, remove_all_tags=False)
+
+    if XSS_FILTERING:
+        application_errors_full = [sanitize_xss(error) for error in application_errors_full]
+        auto_resume_output = sanitize_xss(auto_resume_output)
+        auto_resume_verbose = sanitize_xss(auto_resume_verbose)
+        attribution_output = sanitize_xss(attribution_output)
+        attribution_verbose = sanitize_xss(attribution_verbose)
 
     return ErrorAttribution(
         application_errors_full=application_errors_full,
@@ -150,11 +163,19 @@ def get_attribution_from_logs(
         app_data = return_application_errors(llm, log_lines, cache_dict)
         application_errors_full = [error[0] for error in app_data.application_errors_list_full]
 
+        if XSS_FILTERING:
+            application_errors_list_unique = [
+                sanitize_xss(error)
+                for error in app_data.application_errors_list_unique
+            ]
+        else:
+            application_errors_list_unique = app_data.application_errors_list_unique
+
         if len(app_data.application_errors_list_full) == 0:
             logger.info("Error not found")
             return ErrorAttribution(
                 application_errors_full=[],
-                application_errors_unique=app_data.application_errors_list_unique,
+                application_errors_unique=application_errors_list_unique,
                 syslogs_errors_full=[],
                 syslogs_errors_unique=[],
                 auto_resume="Errors not found",
@@ -170,14 +191,12 @@ def get_attribution_from_logs(
 
         logger.info(auto_resume_output)
 
-        application_errors_list_unique = [
-            sanitize_xss(error, remove_all_tags=False) for error in app_data.application_errors_list_unique
-        ]
-        application_errors_full = [sanitize_xss(error, remove_all_tags=False) for error in application_errors_full]
-        auto_resume_output = sanitize_xss(auto_resume_output, remove_all_tags=False)
-        auto_resume_verbose = sanitize_xss(auto_resume_verbose, remove_all_tags=False)
-        attribution_output = sanitize_xss(attribution_output, remove_all_tags=False)
-        attribution_verbose = sanitize_xss(attribution_verbose, remove_all_tags=False)
+        if XSS_FILTERING:
+            application_errors_full = [sanitize_xss(error) for error in application_errors_full]
+            auto_resume_output = sanitize_xss(auto_resume_output)
+            auto_resume_verbose = sanitize_xss(auto_resume_verbose)
+            attribution_output = sanitize_xss(attribution_output)
+            attribution_verbose = sanitize_xss(attribution_verbose)
 
         return ErrorAttribution(
             application_errors_full=application_errors_full,
@@ -227,18 +246,35 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
         log_lines = logs_dict[attribution_id]
         job_id = attributionid_jobid_dict[attribution_id]
 
+        user_id = attributionid_userid_dict[attribution_id]
+        attributionid_userid_dict.pop(attribution_id, None)
+
+        if user_id in cache_user_dict:
+            cache_user = cache_user_dict[user_id]
+        else:
+            cache_user_dict[user_id] = LRUCache(1_000_000)
+            cache_user = cache_user_dict[user_id]
+
         # Clean up after processing
         logs_dict.pop(attribution_id, None)
         attributionid_jobid_dict.pop(attribution_id, None)
 
-        app_data = return_application_errors(llm, log_lines, cache_dict)
+        app_data = return_application_errors(llm, log_lines, cache_user)
         application_errors_full = [error[0] for error in app_data.application_errors_list_full]
+
+        if XSS_FILTERING:
+            application_errors_list_unique = [
+                sanitize_xss(error)
+                for error in app_data.application_errors_list_unique
+            ]
+        else:
+            application_errors_list_unique = app_data.application_errors_list_unique
 
         if not application_errors_full:
             logger.info("No errors found in logs")
             return ErrorAttributionWithJobId(
                 application_errors_full=[],
-                application_errors_unique=app_data.application_errors_list_unique,
+                application_errors_unique=application_errors_list_unique,
                 syslogs_errors_full=[],
                 syslogs_errors_unique=[],
                 auto_resume="Errors not found",
@@ -256,14 +292,12 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
 
         logger.info(f"Policy suggestion: {auto_resume_output}")
 
-        application_errors_list_unique = [
-            sanitize_xss(error, remove_all_tags=False) for error in app_data.application_errors_list_unique
-        ]
-        application_errors_full = [sanitize_xss(error, remove_all_tags=False) for error in application_errors_full]
-        auto_resume_output = sanitize_xss(auto_resume_output, remove_all_tags=False)
-        auto_resume_verbose = sanitize_xss(auto_resume_verbose, remove_all_tags=False)
-        attribution_output = sanitize_xss(attribution_output, remove_all_tags=False)
-        attribution_verbose = sanitize_xss(attribution_verbose, remove_all_tags=False)
+        if XSS_FILTERING:
+            application_errors_full = [sanitize_xss(error) for error in application_errors_full]
+            auto_resume_output = sanitize_xss(auto_resume_output)
+            auto_resume_verbose = sanitize_xss(auto_resume_verbose)
+            attribution_output = sanitize_xss(attribution_output)
+            attribution_verbose = sanitize_xss(attribution_verbose)
 
         return ErrorAttributionWithJobId(
             application_errors_full=application_errors_full,
@@ -282,7 +316,7 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
         raise
 
 
-def generate_attribution_id(job_id: str) -> AttributionID:
+def generate_attribution_id(job_id: str, user_id: str = "") -> AttributionID:
     """Generate a unique attribution ID for a job.
 
     Args:
@@ -301,6 +335,8 @@ def generate_attribution_id(job_id: str) -> AttributionID:
         # Initialize storage for this attribution ID
         logs_dict[attribution_id] = []
         attributionid_jobid_dict[attribution_id] = job_id
+
+        attributionid_userid_dict[attribution_id] = user_id
 
         logger.info(f"Generated attribution ID {attribution_id} for job {job_id}")
         return attribution_id_obj
@@ -324,6 +360,7 @@ def append_logs(attribution_id: str, app_logs: AppLogs) -> AppLogsLen:
         Exception: If there's an error appending logs
     """
     try:
+
         if attribution_id not in attributionid_jobid_dict or attribution_id not in logs_dict:
             logger.info(f"Invalid attribution ID: {attribution_id}")
             return AppLogsLen(lines_len=0)
