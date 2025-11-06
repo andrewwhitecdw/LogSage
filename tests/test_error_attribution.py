@@ -533,7 +533,7 @@ class TestLLMOutput(unittest.TestCase):
     def test_errors_found(self):
         """Test when the log contains errors - identifies all the errors"""
         fake_llm = FakeListLLM(
-            batch_responses=[["no", "no"], ["yes"], ["yes"] * 8],
+            batch_responses=[["no", "no"], ["yes"], ["yes"] * 6],
             invoke_response=["yes", "yes"],
         )
 
@@ -675,7 +675,7 @@ class TestLLMOutput(unittest.TestCase):
     def test_e2e_stop(self):
         """Test e2e a stop case - jobid: 332148"""
         fake_llm = FakeListLLM(
-            batch_responses=[["yes"], ["yes", "yes", "yes"]],
+            batch_responses=[["yes"], ["yes"]*7],
             invoke_response=[
                 """yes""",
                 """yes""",
@@ -736,7 +736,7 @@ class TestLLMOutput(unittest.TestCase):
     def test_e2e_restart(self):
         """Test e2e a restart case - jobid: 258966"""
         fake_llm = FakeListLLM(
-            batch_responses=[["20", "20"]],
+            batch_responses=[['yes'],["yes","yes"],["20", "20"]],
             invoke_response=[
                 """yes""",
                 """yes""",

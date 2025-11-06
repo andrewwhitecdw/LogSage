@@ -17,6 +17,7 @@ import argparse
 import logging
 import os
 import uuid
+import re
 
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
@@ -28,7 +29,7 @@ from logsage.auto_resume_policy.attribution_classes import (
     ErrorAttributionWithJobId,
     LRUCache,
 )
-from logsage.auto_resume_policy.consts import llm_model, XSS_FILTERING
+from logsage.auto_resume_policy.consts import XSS_FILTERING
 from logsage.auto_resume_policy.error_attribution import get_proposed_solution_cat
 from logsage.auto_resume_policy.error_extraction import return_application_errors
 from logsage.auto_resume_policy.utils import sanitize_xss, handle_text_file
@@ -52,6 +53,7 @@ class Config:
     VERBOSE = os.environ.get("LOGSAGE_VERBOSE", "true").lower() == "true"
     ISOLATION = os.environ.get("LOGSAGE_ISOLATION", "true").lower() == "true"
     NVIDIA_API_KEY: str = os.environ.get("NVIDIA_API_KEY", "")
+    MODEL_NAME: str = os.environ.get("MODEL_NAME", "")
 
 
 config = Config()
@@ -62,10 +64,50 @@ def get_llm():
 
     model_name = handle_text_file(mode="read")
     if model_name == "ExceptionFile":
-        model_name = llm_model
+        model_name = config.MODEL_NAME,
 
-    return ChatNVIDIA(model=model_name, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
+    return ChatNVIDIA(model=config.MODEL_NAME, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
 
+def split_by_cycle(log_lines):
+    """
+    Split a list of log lines into chunks between 'Cycle: N' and 'Cycle: N+1'.
+
+    Args:
+        log_lines (list[str]): Lines from the log.
+
+    Returns:
+        list[list[str]]: Each sublist represents one cycle's chunk.
+    """
+    cycle_pattern = re.compile(r"Cycle:\s*(\d+)")
+    cycle_indices = {}
+
+    # 1️⃣ Find the FIRST occurrence index for each cycle number
+    for i, line in enumerate(log_lines):
+        match = cycle_pattern.search(line)
+        if match:
+            cycle_num = int(match.group(1))
+            if cycle_num not in cycle_indices:
+                cycle_indices[cycle_num] = i
+
+    if not cycle_indices:
+        return [log_lines]  # no cycles found → one big chunk
+
+    # 2️⃣ Sort cycles numerically
+    sorted_cycles = sorted(cycle_indices.items())
+
+    # 3️⃣ Slice the logs between each cycle
+    chunks = []
+    for idx, (cycle_num, start_idx) in enumerate(sorted_cycles):
+        # next cycle start (if exists)
+        if idx + 1 < len(sorted_cycles):
+            next_start_idx = sorted_cycles[idx + 1][1]
+            chunk = log_lines[start_idx:next_start_idx]
+        else:
+            # last cycle → go until end
+            chunk = log_lines[start_idx:]
+        chunks.append(chunk)
+
+    return chunks
 
 def get_attribution_from_file(log_path, isolation, attribution, verbose):
     """Function to return application logs errors and resume policy
@@ -81,6 +123,12 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
         ErrorAttribution object with analysis results
     """
     logger.info("Job processing started")
+
+
+    # TODO:
+    # Prio by 'error' and 'fault' is higher than limit, 'saved' for checkpoints, 'iteration'/'iter/epoch' for iterations
+    # Timeout for batch error extraction and return by 'error: '...
+    # Harden cycles history and tests...
 
     llm = get_llm()
 
@@ -119,7 +167,6 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
     )
 
     logger.info(auto_resume_output)
-
 
     if XSS_FILTERING:
         application_errors_full = [sanitize_xss(error) for error in application_errors_full]
@@ -246,8 +293,10 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
         log_lines = logs_dict[attribution_id]
         job_id = attributionid_jobid_dict[attribution_id]
 
-        user_id = attributionid_userid_dict[attribution_id]
-        attributionid_userid_dict.pop(attribution_id, None)
+        user_id = ""
+        if attribution_id in attributionid_userid_dict:
+            user_id = attributionid_userid_dict[attribution_id]
+            attributionid_userid_dict.pop(attribution_id, None)
 
         if user_id in cache_user_dict:
             cache_user = cache_user_dict[user_id]

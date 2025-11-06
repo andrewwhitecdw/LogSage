@@ -25,8 +25,6 @@ XSS_FILTERING = True
 
 TIMEOUT_SECONDS = 1  # customize as needed
 
-llm_model = "nvdev/meta/llama-3.3-70b-instruct"  # Default model for log attribution
-
 list_llms = ["nvdev/meta/llama-3.3-70b-instruct","nvdev/meta/llama-3.1-70b-instruct","nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"]
 
 ERROR_WORDS = [
@@ -41,6 +39,17 @@ ERROR_WORDS = [
     "cuda failure",
     "segmentation fault",
     "userbuffers.cu",
+]
+
+HIGH_PRIO_WORDS = [
+    "error:",
+    "exception:",
+    "error(",
+    "exception(",
+    "error",
+    "exception",
+    "failure",
+    "crash"
 ]
 
 HARDWARE_WORDS = [

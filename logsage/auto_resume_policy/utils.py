@@ -45,6 +45,7 @@ NUMBER_PATTERN = re.compile(r"\d+")
 ONLY_NUMBERS_PATTERN = re.compile(r"\b\d+\b")
 QUOTED_TEXT_PATTERN = re.compile(r'(["\']).*?\1')
 HEX_PATTERN = re.compile(r"\b0x[0-9a-fA-F]+\b")
+LINUX_PATH_PATTERN = re.compile(r'(/(?:[\w.-]+/)*[\w.-]+)')
 
 
 logger = logging.getLogger(__name__)
@@ -98,6 +99,20 @@ def get_next_text(current_text, text_list):
     except ValueError:
         # current_text not found → return the first element
         return text_list[0]
+
+
+def convert_paths_to_token(text: str, path_token: str = "<PATH>") -> str:
+    """Helper function to convert Linux paths in a log line to a token
+
+    Args:
+        text: log line
+        path_token: token to replace Linux paths
+
+    Returns:
+        text after replacement
+    """
+    tokenized_text = LINUX_PATH_PATTERN.sub(path_token, text)
+    return tokenized_text
 
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
     """Helper function convert number to token
@@ -1410,7 +1425,8 @@ def get_templating(tm_text: list | None = None) -> list:
     if tm_text is None:
         tm_text = []
 
-    tm_text_cleaned = [replace_quoted_text_with_token(text) for text in tm_text]
+    tm_text_cleand = [convert_paths_to_token(text) for text in tm_text]
+    tm_text_cleaned = [replace_quoted_text_with_token(text) for text in tm_text_cleand]
     tm_text_cleaned = [add_spaces_around_punctuation(text) for text in tm_text_cleaned]
     tm_text_cleaned = [convert_hex_to_special_token(text) for text in tm_text_cleaned]
     tm_text_cleaned = [convert_long_words_to_special_token(text) for text in tm_text_cleaned]
@@ -1420,6 +1436,7 @@ def get_templating(tm_text: list | None = None) -> list:
 
 def process_line_templating(line: str) -> str:
     """Apply all templating transformations to a single line"""
+    line = convert_paths_to_token(line)
     line = replace_quoted_text_with_token(line)
     line = add_spaces_around_punctuation(line)
     line = convert_hex_to_special_token(line)
@@ -1483,7 +1500,7 @@ def extract_attribution_explanation(text):
     attribution = attribution_match.group(1).strip().rstrip(",") if attribution_match else ""
     explanation = explanation_match.group(1).strip() if explanation_match else ""
 
-    return {"attribution": attribution, "explanation": explanation}
+    return {"attribution": text, "explanation": explanation}
 
 
 def return_lines_size(index_to_add, original_lines):
@@ -1583,3 +1600,33 @@ def handle_text_file(mode="read", content=None, filename="model.txt", append=Fal
 
     else:
         return "ExceptionFile"
+
+
+def prioritize_lines_by_keywords(log_lines, keywords):
+    """
+    Reorder log lines based on keyword priority.
+    Lines with the first keyword appear first, then the second, etc.
+    Lines without any keyword appear at the end.
+
+    Args:
+        log_lines (list[str]): List of log lines.
+        keywords (list[str]): Keywords in priority order.
+
+    Returns:
+        list[str]: Reordered log lines.
+    """
+    prioritized = []
+    remaining = log_lines.copy()
+
+    # Process keywords in order
+    for kw in keywords:
+        kw_lower = kw.lower()
+        matches = [line for line in remaining if kw_lower in line.lower()]
+        prioritized.extend(matches)
+        # Remove matched lines from remaining
+        remaining = [line for line in remaining if line not in matches]
+
+    # Append lines without any keywords at the end
+    prioritized.extend(remaining)
+
+    return prioritized

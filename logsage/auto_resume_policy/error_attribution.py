@@ -136,9 +136,13 @@ def get_attribution_infra(llm, app_data):
 
     template_proposed_solution = (
         f"""Provide attribution for the following errors:
-            These are the application errors: {application_log_user_rec}
-            """
+        These are the application errors: {application_log_user_rec}"""
         + attribution_infra_template
+    )
+
+    template_proposed_solution = (
+        f"""{attribution_infra_template}
+        These are the application errors: {application_log_user_rec}"""
     )
 
     prompt_prop_sol = PromptTemplate.from_template(template_proposed_solution)
@@ -297,7 +301,7 @@ def check_restart_or_stop(log_text: str) -> str:
 
 
 def get_proposed_solution_policies(
-    llm: ChatNVIDIA, policies: list, app_data: ApplicationData, attribution: bool = True, verbose: bool = True
+    llm: ChatNVIDIA, policies: list, app_data: ApplicationData, attribution: bool = True, verbose: bool = True,
 ) -> tuple[str, str, str]:
     """Function to recommend resume policy
 
@@ -347,17 +351,18 @@ def get_proposed_solution_policies(
     logger.info(f"Checkpointing status: {app_data.checkpoint_saved}")
     logger.info(f"Training status: {app_data.training_started}")
 
-    if not app_data.checkpoint_saved and app_data.training_started == "JOB NOT STARTED":
+    #if not app_data.checkpoint_saved and app_data.training_started == "JOB NOT STARTED":
+    if not app_data.checkpoint_saved:
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_stop
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_restart
     else:
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_stop
-        if app_data.checkpoint_saved:
-            policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] += "\n" + suggest_yes_checkpoint_stop_extension
+        #if app_data.checkpoint_saved:
+        #    policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] += "\n" + suggest_yes_checkpoint_stop_extension
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_restart
 
     # General instructions
-    if app_data.training_started == "JOB STARTED" or app_data.checkpoint_saved:
+    if app_data.checkpoint_saved:#app_data.training_started == "JOB STARTED" or app_data.checkpoint_saved:
         if not flag_remove:
             template_policy_instructions = template_policy_instructions_training_started
         else:
@@ -412,11 +417,54 @@ def get_proposed_solution_policies(
         )
         application_log_user_rec = sanitize_log_text(application_log_user_rec)
 
-        template_main_issue = f"""I will provide you text, find the main issue:
-                        This is the text: {justification}
-                        Output:
-                        Main issue from the logs: <main_issue>
-                        """
+        template_main_issue = f"""You are an expert in GPU and distributed system error attribution.
+
+        Determine whether the provided application errors represent a ROOT CAUSE or only a SECONDARY CAUSE (a side effect of another issue).
+
+        Guidelines:
+        - Mark as 'ROOT-CAUSE' if the errors directly indicate the primary failure.
+        - Mark as 'SECONDARY-CAUSE' if the errors are follow-up symptoms, watchdog timeouts, disconnections, or cascade failures caused by another underlying issue.
+        - Do NOT explain your reasoning or add comments.
+        - Output only one of the two options exactly: 'ROOT-CAUSE' or 'SECONDARY-CAUSE'.
+
+        Input application errors:
+        {application_log}"""
+
+        template_main_issue = f"""
+        You are an expert in analyzing distributed training application logs.
+        Your task is to detect if any secondary issues are present in the provided log text.
+        Secondary issues are symptoms or side effects, not root causes.
+        Insufficient memory or disk is not a secondary issue.
+        Common examples include errors related to timeouts, broken pipe, torch.distributed.DistBackendError, exit codes, hang detection, aborted processes, or connection resets.
+
+        Be sure with your answer; do not make assumptions beyond what is explicitly in the logs.
+
+        If any secondary issue is found in the logs, return it in the format:
+        'SECONDARY ERROR: <list of secondary issues>'
+        If no secondary issues are present, return exactly:
+        'MAIN ERROR ONLY'.
+        Don't add additional information to the output.
+
+        Input application errors:
+        {application_log}"""
+
+        template_main_issue = f"""
+                You are an expert in analyzing distributed training application logs.
+                Your task is to detect if any secondary issues are present in the provided log text.
+                Secondary issues are symptoms or side effects, not root causes.
+                Insufficient memory or disk is not a secondary issue.
+                Common examples include errors related to timeouts, broken pipe, torch.distributed.DistBackendError, exit codes, hang detection, aborted processes, or connection resets.
+
+                Be sure with your answer; do not make assumptions beyond what is explicitly in the logs.
+
+                If any secondary issue is found in the logs, return it in the format:
+                'SECONDARY ERROR: <list of secondary issues>'
+                If no secondary issues are present, return exactly:
+                'MAIN ERROR ONLY'.
+                Don't add additional information to the output.
+
+                Input application errors:
+                {application_log}"""
 
         prompt_main_issue = PromptTemplate.from_template(template_main_issue)
 
@@ -427,24 +475,27 @@ def get_proposed_solution_policies(
             | StrOutputParser()
         )
 
-        result_main_issue = retry_operation(lambda: main_issue_chain.invoke(template_main_issue))
+        #result_main_issue = retry_operation(lambda: main_issue_chain.invoke(template_main_issue))
 
-        if result_main_issue == LLM_ENDPOINT_FAILED:
-            result_main_issue = result_main_issue + ", Use the main issue to explain the attribution."
-        else:
-            result_main_issue = ""
+        #print("ROOT/SECONDARY: ",result_main_issue)
+
+        #if result_main_issue == LLM_ENDPOINT_FAILED:
+        #    result_main_issue = result_main_issue + ", Use the main issue to explain the attribution."
+        #else:
+        #    result_main_issue = ""
 
         intermittent = ""
         if "STOP" not in restart_or_stop:
             intermittent = "because the issue intermittent."
-
         template_proposed_solution = (
             f"""Provide attribution for the following errors:
-                These are the application errors: {application_log_user_rec}
-                It's recommended to: {restart_or_stop} to next job {intermittent}
-                {result_main_issue}
-                """
+            These are the application errors: {application_log}"""
             + attribution_category_template
+        )
+
+        template_proposed_solution = (
+            f"""{attribution_category_template}
+            These are the application errors: {application_log}"""
         )
 
         prompt_prop_sol = PromptTemplate.from_template(template_proposed_solution)

@@ -620,8 +620,11 @@ Your output should be a clear, actionable explanation of the steps needed to res
 
 attribution_category_template = """
 Please identify the most critical error and attribute it into one or two of the following categories, if applicable.
-If two categories are clearly relevant, include both.
-Watchdog collective operation timeouts are secondary symptom or side effect, identify the primary cause, and use it to suggest the policy.
+Don't use secondary symptom or side effect to determine the category.
+If you are identifying watchdog collective operation timeouts are secondary symptom or side effect, identify the primary cause, and use it to suggest the policy.
+Identify the nodes involved in the primary issue — the root cause. Include node details in the attribution. Don't mention nodes that are from the secondary symptom or side effect errors.
+Don't add notes.
+
 Infrastructure – e.g., GPU, CPU, NIC hardware failures, ECC error, PCIe or I/O controller issues, networking problems, database connectivity failures, link instability.
 Data – e.g., data formatting issues, corrupted data.
 Model – e.g., incorrect model hyperparameters, invalid model structure, exploding gradients.
@@ -633,12 +636,59 @@ Software – e.g., library incompatibility, missing or conflicting dependencies.
 Disk – e.g., out of disk space, I/O errors, mount failures.
 Memory – e.g., CPU/GPU out-of-memory errors, memory fragmentation, segfaults or bus errors due to invalid memory access.
 Missing files/variables – e.g., missing checkpoints, dataset files, or required environment variables.
+Secondary issue - e.g., Pytorch watchdog issues, exit codes, if the main issue is not exists and
 
 This is the output format:
 '
 Attribution: <attribution>
 Explanation: <explanation>
 '
+"""
+
+attribution_category_template = """
+You are an expert in analyzing distributed training system logs.
+You will receive error logs from large-scale applications.
+Your task is to identify the most critical error and provide a concise attribution describing the main cause of failure.
+
+Instructions:
+1. Identify the primary issue (root cause) — not a side effect.
+   - Errors such as watchdog collective operation timeouts, exit codes, or hang detections are secondary symptoms.
+   - If they appear, find the underlying cause that triggered them.
+2. Identify the nodes involved in the primary issue if this information exists in the logs.
+   - Include only nodes that are part of the main issue.
+   - Do not mention nodes that appear only in secondary or side-effect errors.
+3. If there is no main issue and only secondary issues are present, explicitly state that.
+4. Do not include reasoning, explanations, or notes — only the final attribution.
+
+Output Format:
+If a main issue exists:
+'Attribution: <short description of the main issue>'
+
+If node information is available:
+'Attribution: <short description of the main issue>'
+'Nodes: <list of nodes involved in the main issue>'
+
+If only secondary issues exist:
+'Attribution: <short description of the secondary issue>'
+"""
+
+attribution_category_template = """
+You are an expert in analyzing distributed training system logs.
+You will receive error logs from large-scale applications.
+Your task is to identify the most critical error and provide a clear, detailed attribution describing the main cause of failure.
+
+Instructions:
+1. Identify the primary issue (root cause) — not a side effect.
+   - Errors such as watchdog collective operation timeouts, exit codes, or hang detections are secondary symptoms.
+   - If they appear, find the underlying cause that triggered them.
+2. Provide a descriptive attribution that explains what happened and why — include context about the failure,
+   its nature, and any technical clues that support the attribution.
+   - Keep it factual and concise (1-2 sentences).
+3. If there is no main issue and only secondary issues are present, explicitly state that.
+4. Do not include speculations, or notes beyond the final attribution.
+
+Output Format:
+'Attribution: <detailed description of the main issue, cause, and context>'
 """
 
 attribution_infra_template = """
@@ -650,6 +700,25 @@ This is the output format:
 Attribution: Infrastructure
 Explanation: <explanation>
 '
+"""
+
+attribution_infra_template = """
+You are an expert in analyzing distributed training system logs.
+You will receive error logs from large-scale applications running on distributed hardware systems (e.g., GPU, CPU, NIC, memory, or interconnects).
+Your task is to identify the most critical hardware-related error and provide a clear, detailed attribution describing the main cause of failure.
+
+Instructions:
+1. Identify the primary hardware issue (root cause) — not a side effect.
+   - Errors such as watchdog collective operation timeouts, exit codes, or hang detections are secondary symptoms.
+   - If they appear, find the underlying hardware or communication failure that triggered them.
+2. Provide a descriptive attribution that explains what happened and why — include context about the failure,
+   its nature, and any technical clues that support the attribution.
+   - Keep it factual and concise (1-2 sentences).
+3. If there is no main issue and only secondary issues are present, explicitly state that.
+4. Do not include speculations, or notes beyond the final attribution.
+
+Output Format:
+'Attribution: <detailed description of the main hardware issue, cause, and context>'
 """
 
 template_application_crash_check = """

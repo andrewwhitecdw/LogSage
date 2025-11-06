@@ -67,8 +67,6 @@ The following constants are defined and used across the system for batching, tra
 - `DOMAIN_SIZE` = 8           # Number of GPUs per domain (Hopper: 8, Blackwell: 4)
 - `ISOLATION_COUNT` = 2       # Maximum number of nodes to isolate upon hardware failure
 
-- `llm_model` = "nvdev/meta/llama-3.3-70b-instruct"  # Default model for log attribution
-
 ## Run
 
 Run the API server locally:
