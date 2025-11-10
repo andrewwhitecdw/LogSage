@@ -29,10 +29,13 @@ from logsage.auto_resume_policy.attribution_classes import (
     ErrorAttributionWithJobId,
     LRUCache,
 )
-from logsage.auto_resume_policy.consts import XSS_FILTERING
+from logsage.auto_resume_policy.config import Config
+from logsage.auto_resume_policy.consts import XSS_FILTERING, PERSONAL_ENDPOINT
 from logsage.auto_resume_policy.error_attribution import get_proposed_solution_cat
 from logsage.auto_resume_policy.error_extraction import return_application_errors
 from logsage.auto_resume_policy.utils import sanitize_xss, handle_text_file
+
+from langchain_nvidia_ai_endpoints import Model, register_model
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -45,18 +48,10 @@ logs_dict: dict[str, list[str]] = {}
 attributionid_jobid_dict: dict[str, str] = {}
 attributionid_userid_dict: dict[str, str] = {}
 
-
-# App configuration
-class Config:
-    # TODO: are we using these env variables at all?
-    ATTRIBUTION = os.environ.get("LOGSAGE_ATTRIBUTION", "true").lower() == "true"
-    VERBOSE = os.environ.get("LOGSAGE_VERBOSE", "true").lower() == "true"
-    ISOLATION = os.environ.get("LOGSAGE_ISOLATION", "true").lower() == "true"
-    NVIDIA_API_KEY: str = os.environ.get("NVIDIA_API_KEY", "")
-    MODEL_NAME: str = os.environ.get("MODEL_NAME", "")
-
-
 config = Config()
+
+#llm_model = "nvdev/workload-efficiency/llama-3.1-70b-instruct-deterministic"
+#llm_function_id = "https://api.nvcf.nvidia.com/v2/nvcf/pexec/functions/8e04ee4f-53a5-4a39-85bd-fd40e635e799"
 
 
 def get_llm():
@@ -66,7 +61,21 @@ def get_llm():
     if model_name == "ExceptionFile":
         model_name = config.MODEL_NAME,
 
-    return ChatNVIDIA(model=config.MODEL_NAME, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
+    llm = ChatNVIDIA(model=config.MODEL_NAME, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
+    if PERSONAL_ENDPOINT:
+
+        register_model(
+            Model(
+                id=config.MODEL_NAME,
+                model_type="chat",
+                client="ChatNVIDIA",
+                endpoint=config.MODEL_FUNCTION_ID
+            )
+        )
+
+        llm = ChatNVIDIA(model=config.MODEL_NAME, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
+
+    return llm
 
 def split_by_cycle(log_lines):
     """

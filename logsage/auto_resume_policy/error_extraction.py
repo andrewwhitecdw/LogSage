@@ -233,7 +233,7 @@ def create_drain_clusters(
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
 
-def create_not_drain_clusters(
+def create_clusters(
     tm_text: list | None = None, tm_text_original: list | None = None
 ) -> tuple[list[str], list[str], list[str], list[str], dict, dict]:
     """Helper function to return to use Drain3 for clustering
@@ -504,7 +504,7 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
 
     # Create templates to "unique" logs
     tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long = (
-        create_not_drain_clusters(tm_text, tm_text_original)
+        create_clusters(tm_text, tm_text_original)
     )
 
     tm_text_iteration_check = [tm_text[i] for i in range(len(tm_text)) if "<NUMBER> / <NUMBER>" in tm_text_pattern[i]]

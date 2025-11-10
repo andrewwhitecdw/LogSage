@@ -27,10 +27,10 @@ from logsage.auto_resume_policy.consts import (
     BATCH_LLM_CALLS,
     CONTEXT_SIZE,
     DOMAIN_SIZE,
-    HARDWARE_THR,
+    HARDWARE_THR_CATEGORY,
     ISOLATION_COUNT,
     LLM_ENDPOINT_FAILED,
-    POLICIES,  # .
+    POLICIES, HARDWARE_THR_LINE,  # .
 )
 from logsage.auto_resume_policy.prompts import (
     attribution_category_template,
@@ -135,12 +135,6 @@ def get_attribution_infra(llm, app_data):
     application_log_user_rec = sanitize_log_text(application_log_user_rec)
 
     template_proposed_solution = (
-        f"""Provide attribution for the following errors:
-        These are the application errors: {application_log_user_rec}"""
-        + attribution_infra_template
-    )
-
-    template_proposed_solution = (
         f"""{attribution_infra_template}
         These are the application errors: {application_log_user_rec}"""
     )
@@ -226,8 +220,8 @@ def get_proposed_solution_cat(
     if (
         "HARDWARE" in result_dict
         and (
-            hardware_score >= HARDWARE_THR
-            or (hardware_score + numerical_instability_score >= HARDWARE_THR and hardware_score >= 20)
+            hardware_score >= HARDWARE_THR_CATEGORY
+            or (hardware_score + numerical_instability_score >= HARDWARE_THR_CATEGORY and hardware_score >= 20)
         )
     ) or result_sol == LLM_ENDPOINT_FAILED:
         # identify the faulty node
@@ -408,90 +402,6 @@ def get_proposed_solution_policies(
     result_proposed_sol = ""
 
     if attribution:
-        application_log_user_rec, flag_remove = compress_application_log_ordered_user_rec(
-            app_data.application_errors_list_iteration,
-            app_data.traceback_dict,
-            app_data.iteration_patterns,
-            app_data.training_started,
-            CONTEXT_SIZE,
-        )
-        application_log_user_rec = sanitize_log_text(application_log_user_rec)
-
-        template_main_issue = f"""You are an expert in GPU and distributed system error attribution.
-
-        Determine whether the provided application errors represent a ROOT CAUSE or only a SECONDARY CAUSE (a side effect of another issue).
-
-        Guidelines:
-        - Mark as 'ROOT-CAUSE' if the errors directly indicate the primary failure.
-        - Mark as 'SECONDARY-CAUSE' if the errors are follow-up symptoms, watchdog timeouts, disconnections, or cascade failures caused by another underlying issue.
-        - Do NOT explain your reasoning or add comments.
-        - Output only one of the two options exactly: 'ROOT-CAUSE' or 'SECONDARY-CAUSE'.
-
-        Input application errors:
-        {application_log}"""
-
-        template_main_issue = f"""
-        You are an expert in analyzing distributed training application logs.
-        Your task is to detect if any secondary issues are present in the provided log text.
-        Secondary issues are symptoms or side effects, not root causes.
-        Insufficient memory or disk is not a secondary issue.
-        Common examples include errors related to timeouts, broken pipe, torch.distributed.DistBackendError, exit codes, hang detection, aborted processes, or connection resets.
-
-        Be sure with your answer; do not make assumptions beyond what is explicitly in the logs.
-
-        If any secondary issue is found in the logs, return it in the format:
-        'SECONDARY ERROR: <list of secondary issues>'
-        If no secondary issues are present, return exactly:
-        'MAIN ERROR ONLY'.
-        Don't add additional information to the output.
-
-        Input application errors:
-        {application_log}"""
-
-        template_main_issue = f"""
-                You are an expert in analyzing distributed training application logs.
-                Your task is to detect if any secondary issues are present in the provided log text.
-                Secondary issues are symptoms or side effects, not root causes.
-                Insufficient memory or disk is not a secondary issue.
-                Common examples include errors related to timeouts, broken pipe, torch.distributed.DistBackendError, exit codes, hang detection, aborted processes, or connection resets.
-
-                Be sure with your answer; do not make assumptions beyond what is explicitly in the logs.
-
-                If any secondary issue is found in the logs, return it in the format:
-                'SECONDARY ERROR: <list of secondary issues>'
-                If no secondary issues are present, return exactly:
-                'MAIN ERROR ONLY'.
-                Don't add additional information to the output.
-
-                Input application errors:
-                {application_log}"""
-
-        prompt_main_issue = PromptTemplate.from_template(template_main_issue)
-
-        main_issue_chain = (
-            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-            | prompt_main_issue
-            | llm
-            | StrOutputParser()
-        )
-
-        #result_main_issue = retry_operation(lambda: main_issue_chain.invoke(template_main_issue))
-
-        #print("ROOT/SECONDARY: ",result_main_issue)
-
-        #if result_main_issue == LLM_ENDPOINT_FAILED:
-        #    result_main_issue = result_main_issue + ", Use the main issue to explain the attribution."
-        #else:
-        #    result_main_issue = ""
-
-        intermittent = ""
-        if "STOP" not in restart_or_stop:
-            intermittent = "because the issue intermittent."
-        template_proposed_solution = (
-            f"""Provide attribution for the following errors:
-            These are the application errors: {application_log}"""
-            + attribution_category_template
-        )
 
         template_proposed_solution = (
             f"""{attribution_category_template}
@@ -564,7 +474,7 @@ def get_gpu_rank(text: str) -> str:
 
 def get_gpu_rank(text: str) -> int | None:
     match = _rank_re.match(text)
-    return int(match.group(1)) if match else None
+    return int(match.group(1)) if match else ""
 
 
 def get_node(text: str) -> str:
@@ -711,13 +621,13 @@ def get_cordon_nodes(
     # Categorize the hardware application errors
     batch_conf = categorize_errors(llm, unique_application_errors)
 
-    # Extract all the hardware errors >= 60 confidence
+    # Extract all the hardware errors >= HARDWARE_THR_LINE confidence
     conf_pattern = dict(zip(patterns_errors, batch_conf, strict=True))
 
-    errors_list_hardware_patterns = [patterns_errors[i] for i in range(len(patterns_errors)) if batch_conf[i] >= 60]
+    errors_list_hardware_patterns = [patterns_errors[i] for i in range(len(patterns_errors)) if batch_conf[i] >= HARDWARE_THR_LINE]
 
     errors_list_hardware_raw = [
-        unique_application_errors[i] for i in range(len(unique_application_errors)) if batch_conf[i] >= 60
+        unique_application_errors[i] for i in range(len(unique_application_errors)) if batch_conf[i] >= HARDWARE_THR_LINE
     ]
 
     errors_list_hardware_list = [
@@ -735,7 +645,7 @@ def get_cordon_nodes(
         or (
             get_gpu_rank(error[0]) != ""
             and get_gpu_rank(error[0]) in hardware_gpu_ranks
-            and conf_pattern.get(error[1], 0) > 10
+            and conf_pattern.get(error[1], 0) > 0
         )
     ]
 

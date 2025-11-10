@@ -19,7 +19,7 @@ import logging
 import re
 import string
 import time
-import os
+import os, json
 from collections import Counter, defaultdict
 from functools import lru_cache
 from multiprocessing import Pool, cpu_count
@@ -37,7 +37,7 @@ from logsage.auto_resume_policy.consts import (
     HARDWARE_WORDS,
     JOB_STARTED_NOT_DICT,
     LLM_ENDPOINT_FAILED,
-    NOT_HARDWARE_WORDS, TIMEOUT_SECONDS, list_llms,
+    NOT_HARDWARE_WORDS,
 )  # .
 
 # Precompile regex patterns for better performance
@@ -70,15 +70,20 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
         except Exception as e:
             attempt += 1
             logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
+            try:
+                list_llms = json.loads(os.environ["MODEL_LIST"])
+            except:
+                list_llms = []
+
             if attempt == max_retries:
+                if len(list_llms)>1:
+                    model_name = handle_text_file(mode="read")
+                    if model_name == "ExceptionFile":
+                        model_name = list_llms[1]
+                    else:
+                        model_name = get_next_text(model_name, list_llms)
 
-                model_name = handle_text_file(mode="read")
-                if model_name == "ExceptionFile":
-                    model_name = list_llms[1]
-                else:
-                    model_name = get_next_text(model_name, list_llms)
-
-                handle_text_file(mode="write", content=model_name)
+                    handle_text_file(mode="write", content=model_name)
 
                 logger.error(LLM_ENDPOINT_FAILED)
                 return LLM_ENDPOINT_FAILED

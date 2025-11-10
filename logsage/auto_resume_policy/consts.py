@@ -23,9 +23,8 @@ ISOLATION_COUNT = 2  # Maximum number of nodes to isolate upon hardware failure
 
 XSS_FILTERING = True
 
-TIMEOUT_SECONDS = 1  # customize as needed
 
-list_llms = ["nvdev/meta/llama-3.3-70b-instruct","nvdev/meta/llama-3.1-70b-instruct","nvdev/nvidia/llama-3.3-nemotron-super-49b-v1.5"]
+PERSONAL_ENDPOINT = True
 
 ERROR_WORDS = [
     "runtimeerror:",
@@ -105,6 +104,7 @@ JOB_STARTED_NOT_DICT = {
 
 POLICIES = ["Suggest to NOT RESTART THE JOB IMMEDIATELY", "Suggest to RESTART THE JOB IMMEDIATELY"]
 
-HARDWARE_THR = 40
+HARDWARE_THR_CATEGORY = 40
+HARDWARE_THR_LINE = 60
 
 LLM_ENDPOINT_FAILED = "LLM ENDPOINT FAILED"
