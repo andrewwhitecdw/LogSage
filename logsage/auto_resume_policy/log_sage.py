@@ -50,10 +50,6 @@ attributionid_userid_dict: dict[str, str] = {}
 
 config = Config()
 
-#llm_model = "nvdev/workload-efficiency/llama-3.1-70b-instruct-deterministic"
-#llm_function_id = "https://api.nvcf.nvidia.com/v2/nvcf/pexec/functions/8e04ee4f-53a5-4a39-85bd-fd40e635e799"
-
-
 def get_llm():
     """Get LLM instance."""
 
