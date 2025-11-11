@@ -53,11 +53,6 @@ config = Config()
 def get_llm():
     """Get LLM instance."""
 
-    model_name = handle_text_file(mode="read")
-    if model_name == "ExceptionFile":
-        model_name = config.MODEL_NAME,
-
-    llm = ChatNVIDIA(model=model_name, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
     if PERSONAL_ENDPOINT:
 
         register_model(
@@ -70,6 +65,16 @@ def get_llm():
         )
 
         llm = ChatNVIDIA(model=config.MODEL_NAME, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
+    else:
+        model_name = handle_text_file(mode="read")
+        if model_name == "ExceptionFile":
+            model_name = config.MODEL_NAME
+        try:
+            llm = ChatNVIDIA(model=model_name, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1,
+                             max_tokens=50000)
+        except:
+            llm = ChatNVIDIA(model=config.MODEL_NAME, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1,
+                             max_tokens=50000)
 
     return llm
 
@@ -163,7 +168,6 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
             auto_resume="",
             auto_resume_verbose="",
             attribution="",
-            attribution_verbose="",
         )
     logger.info("Policy suggestion started")
     logger.info("------------- Error attribution started -------------")
@@ -178,7 +182,6 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
         auto_resume_output = sanitize_xss(auto_resume_output)
         auto_resume_verbose = sanitize_xss(auto_resume_verbose)
         attribution_output = sanitize_xss(attribution_output)
-        attribution_verbose = sanitize_xss(attribution_verbose)
 
     return ErrorAttribution(
         application_errors_full=application_errors_full,
@@ -188,7 +191,6 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
         auto_resume=auto_resume_output,
         auto_resume_verbose=auto_resume_verbose,
         attribution=attribution_output,
-        attribution_verbose=attribution_verbose,
     )
 
 
@@ -233,7 +235,6 @@ def get_attribution_from_logs(
                 auto_resume="Errors not found",
                 auto_resume_verbose="",
                 attribution="",
-                attribution_verbose="",
             )
         logger.info("Policy suggestion started")
         logger.info("------------- Error attribution started -------------")
@@ -248,7 +249,6 @@ def get_attribution_from_logs(
             auto_resume_output = sanitize_xss(auto_resume_output)
             auto_resume_verbose = sanitize_xss(auto_resume_verbose)
             attribution_output = sanitize_xss(attribution_output)
-            attribution_verbose = sanitize_xss(attribution_verbose)
 
         return ErrorAttribution(
             application_errors_full=application_errors_full,
@@ -258,7 +258,6 @@ def get_attribution_from_logs(
             auto_resume=auto_resume_output,
             auto_resume_verbose=auto_resume_verbose,
             attribution=attribution_output,
-            attribution_verbose=attribution_verbose,
         )
 
     except Exception as e:
@@ -290,7 +289,6 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
                 auto_resume="Bad jobid",
                 auto_resume_verbose="Bad jobid",
                 attribution="Bad jobid",
-                attribution_verbose="Bad jobid",
                 job_id="Bad jobid",
             )
 
@@ -334,7 +332,6 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
                 auto_resume="Errors not found",
                 auto_resume_verbose="Errors not found",
                 attribution="Errors not found",
-                attribution_verbose="Errors not found",
                 job_id=job_id,
             )
 
@@ -361,7 +358,6 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
             auto_resume=auto_resume_output,
             auto_resume_verbose=auto_resume_verbose,
             attribution=attribution_output,
-            attribution_verbose=attribution_verbose,
             job_id=job_id,
         )
 

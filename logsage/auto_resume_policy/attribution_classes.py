@@ -88,7 +88,6 @@ class ErrorAttribution(BaseModel):
     auto_resume: str
     auto_resume_verbose: str
     attribution: str
-    attribution_verbose: str
 
 
 class ErrorAttributionWithJobId(BaseModel):
@@ -99,7 +98,6 @@ class ErrorAttributionWithJobId(BaseModel):
     auto_resume: str
     auto_resume_verbose: str
     attribution: str
-    attribution_verbose: str
     job_id: str
 
 
