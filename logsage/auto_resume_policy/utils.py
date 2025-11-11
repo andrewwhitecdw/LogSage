@@ -37,7 +37,7 @@ from logsage.auto_resume_policy.consts import (
     HARDWARE_WORDS,
     JOB_STARTED_NOT_DICT,
     LLM_ENDPOINT_FAILED,
-    NOT_HARDWARE_WORDS,
+    NOT_HARDWARE_WORDS, PERSONAL_ENDPOINT,
 )  # .
 
 # Precompile regex patterns for better performance
@@ -76,7 +76,7 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
                 list_llms = []
 
             if attempt == max_retries:
-                if len(list_llms)>1:
+                if len(list_llms)>1 and not PERSONAL_ENDPOINT:
                     model_name = handle_text_file(mode="read")
                     if model_name == "ExceptionFile":
                         model_name = list_llms[1]

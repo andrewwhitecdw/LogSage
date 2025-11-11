@@ -23,7 +23,6 @@ ISOLATION_COUNT = 2  # Maximum number of nodes to isolate upon hardware failure
 
 XSS_FILTERING = True
 
-
 PERSONAL_ENDPOINT = True
 
 ERROR_WORDS = [

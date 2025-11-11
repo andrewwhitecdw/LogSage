@@ -61,7 +61,7 @@ def get_llm():
     if model_name == "ExceptionFile":
         model_name = config.MODEL_NAME,
 
-    llm = ChatNVIDIA(model=config.MODEL_NAME, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
+    llm = ChatNVIDIA(model=model_name, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
     if PERSONAL_ENDPOINT:
 
         register_model(
