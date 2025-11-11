@@ -697,10 +697,7 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
             batch_list = batch_list_temp
         """
         # First error extraction
-        import time
-        s_time = time.time()
         batch_answer = retry_operation(lambda: application_llm_error_extraction.batch(batch_list))
-        print("Batch Error Chunking: ", time.time() - s_time)
 
         if batch_answer == LLM_ENDPOINT_FAILED:
             return ApplicationData(
@@ -749,10 +746,7 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
             errors_list = errors_list_temp
         """
         # Validate errors
-        import time
-        s_time = time.time()
         batch_answer = retry_operation(lambda: application_llm_error_extraction_validation.batch(errors_list))
-        print("Batch Error Verification: ", time.time() - s_time)
 
         if batch_answer == LLM_ENDPOINT_FAILED:
             return ApplicationData(

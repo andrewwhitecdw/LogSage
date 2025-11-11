@@ -76,7 +76,7 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
                 logger.error(f"Failed to parse MODEL_LIST: {parse_error}")
                 list_llms = []
 
-        if attempt == max_retries:
+            if attempt == max_retries:
                 if len(list_llms)>1 and not PERSONAL_ENDPOINT:
                     model_name = handle_text_file(mode="read")
                     if model_name == "ExceptionFile":
