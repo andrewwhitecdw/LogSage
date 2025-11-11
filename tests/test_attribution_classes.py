@@ -170,20 +170,15 @@ class TestErrorAttribution:
 
         assert error_attr.application_errors_full == []
         assert error_attr.application_errors_unique == []
-        assert error_attr.syslogs_errors_full == []
-        assert error_attr.syslogs_errors_unique == []
         assert error_attr.auto_resume == "restart"
         assert error_attr.auto_resume_verbose == "Restart the job"
         assert error_attr.attribution == "Hardware error"
-        assert error_attr.attribution_verbose == "Hardware error detected on node X"
 
     def test_init_with_values(self):
         """Test ErrorAttribution initialization with provided values"""
         error_attr = ErrorAttribution(
             application_errors_full=["error1", "error2"],
             application_errors_unique=["error1"],
-            syslogs_errors_full=["syslog1"],
-            syslogs_errors_unique=["syslog1"],
             auto_resume="stop",
             auto_resume_verbose="Stop the job for investigation",
             attribution="Configuration error",
@@ -192,8 +187,6 @@ class TestErrorAttribution:
 
         assert error_attr.application_errors_full == ["error1", "error2"]
         assert error_attr.application_errors_unique == ["error1"]
-        assert error_attr.syslogs_errors_full == ["syslog1"]
-        assert error_attr.syslogs_errors_unique == ["syslog1"]
         assert error_attr.auto_resume == "stop"
 
 

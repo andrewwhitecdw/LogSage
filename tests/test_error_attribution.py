@@ -728,7 +728,7 @@ class TestLLMOutput(unittest.TestCase):
         app_logs = AppLogs()
         app_logs.lines = tm_text
 
-        result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
+        result = get_attribution_from_logs(fake_llm, app_logs.lines)
 
         self.assertEqual("DONT RESTART" in result.auto_resume, True)
         self.assertEqual(len(result.application_errors_unique) == 9, True)
@@ -775,7 +775,7 @@ class TestLLMOutput(unittest.TestCase):
         app_logs = AppLogs()
         app_logs.lines = tm_text
 
-        result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
+        result = get_attribution_from_logs(fake_llm, app_logs.lines)
 
         self.assertEqual("DONT RESTART" in result.auto_resume, False)
         self.assertEqual("RESTART" in result.auto_resume, True)
@@ -831,7 +831,7 @@ networking: 80'""",
         app_logs = AppLogs()
         app_logs.lines = tm_text
 
-        result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
+        result = get_attribution_from_logs(fake_llm, app_logs.lines)
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
         self.assertTrue(len(result.application_errors_unique) == 7)
@@ -850,7 +850,7 @@ networking: 80'""",
         app_logs = AppLogs()
         app_logs.lines = tm_text
 
-        result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
+        result = get_attribution_from_logs(fake_llm, app_logs.lines)
 
         self.assertEqual("Errors not found" in result.auto_resume, True)
         self.assertEqual(result.application_errors_full, [])

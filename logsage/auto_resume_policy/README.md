@@ -120,12 +120,9 @@ POST `/errors/attribution`
 - Response (`ErrorAttribution` as declared; implementation includes job_id):
   - `application_errors_full`: list
   - `application_errors_unique`: list
-  - `syslogs_errors_full`: list
-  - `syslogs_errors_unique`: list
   - `auto_resume`: string (policy suggestion)
   - `auto_resume_verbose`: string
   - `attribution`: string (summary)
-  - `attribution_verbose`: string (detailed analysis)
   - `job_id`: string (present in implementation)
 
 ### Typical Workflow
@@ -149,9 +146,8 @@ Defined in `attribution_classes.py`:
 - `AppLogsLen`: `{ lines_len: int }`
 - `ErrorAttribution` / `ErrorAttributionWithJobId`:
   - `application_errors_full`, `application_errors_unique`
-  - `syslogs_errors_full`, `syslogs_errors_unique`
   - `auto_resume`, `auto_resume_verbose`
-  - `attribution`, `attribution_verbose`
+  - `attribution`,
   - `job_id` (with `ErrorAttributionWithJobId`)
 - `JobLogsResult`: `{ job_id: int, cluster_name: str, log_lines: list[str] }`
 

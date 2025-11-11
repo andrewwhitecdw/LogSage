@@ -451,24 +451,6 @@ def replace_number_with_rank(text: str) -> str:
     return text
 
 
-def get_gpu_rank(text: str) -> str:
-    """Helper function to extract rank
-
-    Args:
-        text: Log line
-
-    Returns:
-        Extract rank from text
-    """
-    text = text.strip()
-    match = re.match(r"^(\d+):", text)
-    number = ""
-    if match:
-        number = match.group(1)
-        number = int(number)
-    return str(number)
-
-
 def get_gpu_rank(text: str) -> int | None:
     match = _rank_re.match(text)
     return int(match.group(1)) if match else ""

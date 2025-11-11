@@ -42,8 +42,6 @@ MOCK_LOG_LINES = ["test log line 1", "test log line 2"]
 MOCK_ERROR_ATTRIBUTION = ErrorAttribution(
     application_errors_full=["error1", "error2"],
     application_errors_unique=["error1"],
-    syslogs_errors_full=[],
-    syslogs_errors_unique=[],
     auto_resume="Test auto resume",
     auto_resume_verbose="Test auto resume verbose",
     attribution="Test attribution",
@@ -52,8 +50,6 @@ MOCK_ERROR_ATTRIBUTION = ErrorAttribution(
 MOCK_ERROR_ATTRIBUTION_WITH_JOB_ID = ErrorAttributionWithJobId(
     application_errors_full=["error1", "error2"],
     application_errors_unique=["error1"],
-    syslogs_errors_full=[],
-    syslogs_errors_unique=[],
     auto_resume="Test auto resume",
     auto_resume_verbose="Test auto resume verbose",
     attribution="Test attribution",
@@ -104,9 +100,7 @@ def test_get_attribution_from_logs_success(mock_llm, mock_return_application_err
     """Test successful attribution extraction from logs."""
     result = get_attribution_from_logs(
         mock_llm,
-        MOCK_LOG_LINES,
-        [],  # syslogs_lines
-        [],  # participated_hosts
+        MOCK_LOG_LINES
     )
 
     assert isinstance(result, ErrorAttribution)
@@ -134,8 +128,6 @@ def test_get_attribution_from_logs_no_errors(mock_llm, mock_return_application_e
     result = get_attribution_from_logs(
         mock_llm,
         MOCK_LOG_LINES,
-        [],  # syslogs_lines
-        [],  # participated_hosts
     )
 
     assert isinstance(result, ErrorAttribution)
@@ -152,8 +144,6 @@ def test_get_attribution_from_logs_error(mock_llm, mock_return_application_error
         get_attribution_from_logs(
             mock_llm,
             MOCK_LOG_LINES,
-            [],  # syslogs_lines
-            [],  # participated_hosts
         )
 
     assert str(exc_info.value) == "Test error"
@@ -200,7 +190,7 @@ def test_generate_attribution_id_success():
     assert result.attribution_id in logs_dict
     assert result.attribution_id in attributionid_jobid_dict
     assert attributionid_jobid_dict[result.attribution_id] == MOCK_JOB_ID
-    assert logs_dict[result.attribution_id] == []
+    assert logs_dict[result.attribution_id]['logs'] == []
 
 
 def test_generate_attribution_id_error():
@@ -222,7 +212,7 @@ def test_append_logs_success():
 
     assert isinstance(result, AppLogsLen)
     assert result.lines_len == len(MOCK_LOG_LINES)
-    assert logs_dict[attribution_id] == MOCK_LOG_LINES
+    assert logs_dict[attribution_id]['logs'] == MOCK_LOG_LINES
 
 
 def test_append_logs_invalid_id():

@@ -40,7 +40,7 @@ This document provides a comprehensive summary of the test coverage created for 
 - **Key Components Tested**:
   - LLM operations with retry logic
   - Text extraction (ranks, numbers)
-  - Drain clustering for logs and syslogs
+  - Drain clustering for logs
   - Stacktrace processing
   - Application error detection
   - Syslog error extraction
