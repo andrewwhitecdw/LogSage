@@ -451,7 +451,7 @@ def replace_number_with_rank(text: str) -> str:
     return text
 
 
-def get_gpu_rank(text: str) -> int | None:
+def get_gpu_rank(text: str) -> int | str:
     match = _rank_re.match(text)
     return int(match.group(1)) if match else ""
 

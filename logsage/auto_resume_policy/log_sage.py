@@ -21,6 +21,7 @@ from threading import Lock
 from typing import Dict, List, Union
 import time
 
+from PIL.ImageChops import constant
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
 from logsage.auto_resume_policy.attribution_classes import (
@@ -32,7 +33,7 @@ from logsage.auto_resume_policy.attribution_classes import (
     LRUCache,
 )
 from logsage.auto_resume_policy.config import Config
-from logsage.auto_resume_policy.consts import XSS_FILTERING, PERSONAL_ENDPOINT
+from logsage.auto_resume_policy.consts import XSS_FILTERING, PERSONAL_ENDPOINT, CONTEXT_SIZE
 from logsage.auto_resume_policy.error_attribution import get_proposed_solution_cat
 from logsage.auto_resume_policy.error_extraction import return_application_errors
 from logsage.auto_resume_policy.utils import sanitize_xss, handle_text_file
@@ -59,30 +60,45 @@ attributionid_userid_dict: dict[str, str] = {}
 config = Config()
 
 def get_llm():
-    """Get LLM instance."""
+    """Initialize and return an LLM instance (ChatNVIDIA)."""
+
+    def create_llm(model_name: str):
+        """Helper to create a ChatNVIDIA instance with standard parameters."""
+        return ChatNVIDIA(
+            model=model_name,
+            api_key=config.NVIDIA_API_KEY,
+            temperature=0.0,
+            top_p=1,
+            max_tokens=CONTEXT_SIZE//2,
+        )
 
     if PERSONAL_ENDPOINT:
-
         register_model(
             Model(
                 id=config.MODEL_NAME,
                 model_type="chat",
                 client="ChatNVIDIA",
-                endpoint=config.MODEL_FUNCTION_ID
+                endpoint=config.MODEL_FUNCTION_ID,
             )
         )
+        return create_llm(config.MODEL_NAME)
 
-        llm = ChatNVIDIA(model=config.MODEL_NAME, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1, max_tokens=50000)
-    else:
-        model_name = handle_text_file(mode="read")
-        if model_name == "ExceptionFile":
-            model_name = config.MODEL_NAME
-        try:
-            llm = ChatNVIDIA(model=model_name, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1,
-                             max_tokens=50000)
-        except:
-            llm = ChatNVIDIA(model=config.MODEL_NAME, api_key=config.NVIDIA_API_KEY, temperature=0.0, top_p=1,
-                             max_tokens=50000)
+    model_name = handle_text_file(mode="read")
+    if model_name == "ExceptionFile" or not model_name:
+        model_name = config.MODEL_NAME
+
+    try:
+        llm = create_llm(model_name)
+    except Exception as e:
+        logger.error(
+            f"Failed to initialize LLM with model '{model_name}': {e}", exc_info=True
+        )
+        # Only retry if fallback makes sense
+        if model_name != config.MODEL_NAME:
+            logger.info(f"Falling back to default model: {config.MODEL_NAME}")
+            llm = create_llm(config.MODEL_NAME)
+        else:
+            return None  # Return None if fallback would use the same model
 
     return llm
 
@@ -142,12 +158,6 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
     """
     logger.info("Job processing started")
 
-
-    # TODO:
-    # Prio by 'error' and 'fault' is higher than limit, 'saved' for checkpoints, 'iteration'/'iter/epoch' for iterations
-    # Timeout for batch error extraction and return by 'error: '...
-    # Harden cycles history and tests...
-
     if (not PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY)) or (PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY or not config.MODEL_FUNCTION_ID)):
         logger.info("Missing NVIDIA endpoint env var")
         return ErrorAttribution(
@@ -159,6 +169,14 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
         )
 
     llm = get_llm()
+    if not llm:
+        return ErrorAttribution(
+            application_errors_full=[],
+            application_errors_unique=[],
+            auto_resume="Endpoint error",
+            auto_resume_verbose="Endpoint error",
+            attribution="Endpoint error",
+        )
 
     logger.info("Error extraction started")
 
