@@ -35,15 +35,12 @@ from logsage.auto_resume_policy.consts import (
 from logsage.auto_resume_policy.prompts import (
     attribution_category_template,
     attribution_infra_template,
-    cordon_node_global_1o1_template_notnum,  # .
     cordon_node_global_1o1_template_num,
-    cordon_node_global_template_notnum,
     cordon_node_global_template_num,
     suggest_no_checkpoint_restart,
     suggest_no_checkpoint_stop,
     suggest_yes_checkpoint_restart,
     suggest_yes_checkpoint_stop,
-    suggest_yes_checkpoint_stop_extension,
     template_app_error_cat,
     template_compute_networking_prompt,
     template_hardware_category_prompt,
@@ -56,7 +53,7 @@ from logsage.auto_resume_policy.utils import (
     check_if_iteration,
     check_less_three,
     compress_application_log,
-    compress_application_log_2,
+    compress_application_log_without_num,
     compress_application_log_ordered,
     compress_application_log_ordered_cut,
     compress_application_log_ordered_user_rec,
@@ -673,14 +670,11 @@ def get_cordon_nodes(
     if len(errors_list_hardware_full) > 0 or len(errors_list_hardware_full_no_gpu) > 0:
         gpu_ranks_flag = True
 
-        if len(errors_list_hardware_full) > 0:
-            cordon_node_global_template = cordon_node_global_template_num
+        cordon_node_global_template = cordon_node_global_template_num
 
-            cordon_node_global_1o1_template = cordon_node_global_1o1_template_num
-        else:
-            cordon_node_global_template = cordon_node_global_template_notnum
+        cordon_node_global_1o1_template = cordon_node_global_1o1_template_num
 
-            cordon_node_global_1o1_template = cordon_node_global_1o1_template_notnum
+        if len(errors_list_hardware_full) == 0:
 
             errors_list_hardware_full = errors_list_hardware_full_no_gpu
 
@@ -698,7 +692,7 @@ def get_cordon_nodes(
 
         if len(errors_list_hardware_full) > 0:
             if gpu_ranks_flag:
-                application_log_hardware = compress_application_log_2(errors_list_hardware_full)
+                application_log_hardware = compress_application_log_without_num(errors_list_hardware_full)
             else:
                 application_log_hardware = "\n".join([error[0] for error in errors_list_hardware_full])
                 application_log_hardware = application_log_hardware[:CONTEXT_SIZE]
@@ -790,7 +784,7 @@ def get_cordon_nodes(
                     Additional information: {training_started_text}, take it in consideration when suggesting to cordon or not. If the errors happened before the the job training running  - probably you don't have to cordon the nodes.
 
                     """
-                    application_log_hardware = compress_application_log_2(errors_list_hardware_full)
+                    application_log_hardware = compress_application_log_without_num(errors_list_hardware_full)
                     application_log_hardware = "\n".join(pd.unique(application_log_hardware.split("\n")))
                     application_log_hardware = sanitize_log_text(application_log_hardware)
 

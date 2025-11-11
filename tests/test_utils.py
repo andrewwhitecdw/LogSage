@@ -24,7 +24,7 @@ from logsage.auto_resume_policy.utils import (
     check_order,
     clean_text,
     compress_application_log,
-    compress_application_log_2,
+    compress_application_log_without_num,
     convert_hex_to_special_token,
     convert_long_words_to_special_token,
     convert_numbers_to_token,
@@ -393,7 +393,7 @@ class TestCompressionFunctions:
             ("Very long error " * 50, "template3", 3),
         ]
 
-        compressed = compress_application_log_2(errors, compress_length=200)
+        compressed = compress_application_log_without_num(errors, compress_length=200)
         assert len(compressed) <= 200 * 1.2  # Allow some overflow
         assert "Short error 1" in compressed
 

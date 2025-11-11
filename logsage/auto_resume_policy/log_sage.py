@@ -140,6 +140,18 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
     # Timeout for batch error extraction and return by 'error: '...
     # Harden cycles history and tests...
 
+    if (not PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY)) or (PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY or not config.MODEL_FUNCTION_ID)):
+        logger.info("Missing NVIDIA endpoint env var")
+        return ErrorAttribution(
+            application_errors_full=[],
+            application_errors_unique=[],
+            syslogs_errors_full=[],
+            syslogs_errors_unique=[],
+            auto_resume="Missing NVIDIA endpoint env var",
+            auto_resume_verbose="Missing NVIDIA endpoint env var",
+            attribution="Missing NVIDIA endpoint env var",
+        )
+
     llm = get_llm()
 
     logger.info("Error extraction started")
@@ -169,8 +181,7 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
             auto_resume_verbose="",
             attribution="",
         )
-    logger.info("Policy suggestion started")
-    logger.info("------------- Error attribution started -------------")
+    logger.info("Policy suggestion and Error attribution started")
     auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
         get_proposed_solution_cat(llm, app_data, isolation, attribution, verbose)
     )
@@ -236,8 +247,7 @@ def get_attribution_from_logs(
                 auto_resume_verbose="",
                 attribution="",
             )
-        logger.info("Policy suggestion started")
-        logger.info("------------- Error attribution started -------------")
+        logger.info("Policy suggestion and Error attribution started")
         auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
             get_proposed_solution_cat(llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
         )
@@ -336,7 +346,7 @@ def get_attribution_from_attribution_id(llm: ChatNVIDIA, attribution_id: str) ->
             )
 
         # Get solution category and attribution
-        logger.info("Getting policy suggestions")
+        logger.info("Policy suggestion and Error attribution started")
         auto_resume_output, auto_resume_verbose, attribution_output, attribution_verbose, training_started = (
             get_proposed_solution_cat(llm, app_data, config.ISOLATION, config.ATTRIBUTION, config.VERBOSE)
         )

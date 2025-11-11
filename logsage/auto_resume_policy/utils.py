@@ -70,13 +70,15 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
         except Exception as e:
             attempt += 1
             logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
-            try:
-                list_llms = json.loads(os.environ["MODEL_LIST"])
-            except (KeyError, json.JSONDecodeError) as parse_error:
-                logger.error(f"Failed to parse MODEL_LIST: {parse_error}")
-                list_llms = []
 
             if attempt == max_retries:
+
+                try:
+                    list_llms = json.loads(os.environ["MODEL_LIST"])
+                except (KeyError, json.JSONDecodeError) as parse_error:
+                    logger.error(f"Failed to parse MODEL_LIST: {parse_error}")
+                    list_llms = []
+
                 if len(list_llms)>1 and not PERSONAL_ENDPOINT:
                     model_name = handle_text_file(mode="read")
                     if model_name == "ExceptionFile":
@@ -487,7 +489,7 @@ def similar_with_duplicates(text1: str, text_list: list[str] | None = None) -> b
     return False
 
 
-def compress_application_log_2(
+def compress_application_log_without_num(
     errors_application_logs_full: list | None = None, compress_length: int = CONTEXT_SIZE // 2
 ) -> str:
     """Helper function to compress to list of errors to log with errors
@@ -1554,7 +1556,7 @@ def expand_context(original_lines, tuples_list, max_len=CONTEXT_SIZE // 2):
 
 def sanitize_xss(text: str):
     text = nh3.clean(text)
-    return  text
+    return text
 
 def extract_answer(text: str) -> str:
     """Remove the <think>...</think> reasoning part and return the remaining answer."""
