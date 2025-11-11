@@ -17,7 +17,6 @@ import os
 
 # App configuration
 class Config:
-    # TODO: are we using these env variables at all?
     ATTRIBUTION: bool = os.environ.get("LOGSAGE_ATTRIBUTION", "true").lower() == "true"
     VERBOSE: bool = os.environ.get("LOGSAGE_VERBOSE", "true").lower() == "true"
     ISOLATION: bool = os.environ.get("LOGSAGE_ISOLATION", "true").lower() == "true"
