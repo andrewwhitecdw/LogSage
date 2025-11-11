@@ -692,17 +692,6 @@ Output Format:
 """
 
 attribution_infra_template = """
-Please identify the most critical error and attribute it as an infrastructure.
-Infrastructure – e.g., GPU, CPU, NIC hardware failures, ECC error, PCIe or I/O controller issues, networking problems, database connectivity failures, link instability.
-
-This is the output format:
-'
-Attribution: Infrastructure
-Explanation: <explanation>
-'
-"""
-
-attribution_infra_template = """
 You are an expert in analyzing distributed training system logs.
 You will receive error logs from large-scale applications running on distributed hardware systems (e.g., GPU, CPU, NIC, memory, or interconnects).
 Your task is to identify the most critical hardware-related error and provide a clear, detailed attribution describing the main cause of failure.
