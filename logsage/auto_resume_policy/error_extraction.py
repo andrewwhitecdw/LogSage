@@ -50,6 +50,7 @@ from logsage.auto_resume_policy.utils import (
     convert_hex_to_special_token,
     convert_long_words_to_special_token,
     convert_numbers_to_token,  # .
+    convert_paths_to_token,
     create_batches_long,
     expand_context,
     extract_answer,
@@ -229,6 +230,54 @@ def create_drain_clusters(
     cluster_template_dict = {}
     for i in range(len(tm_text_cleaned)):
         cluster_template_dict[unique_clusters[i]] = tm_text_cleaned[i]
+
+    return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
+
+
+def create_clusters(
+    tm_text: list | None = None, tm_text_original: list | None = None
+) -> tuple[list[str], list[str], list[str], list[str], dict, dict]:
+    """Helper function to return to use Drain3 for clustering
+
+    Args:
+        tm_text: Log lines
+        tm_text_original: Log lines
+
+    Returns:
+        Unique log lines, Unique log patterns
+    """
+    if tm_text is None:
+        tm_text = []
+    if tm_text_original is None:
+        tm_text_original = []
+
+    # tm_text_cleaned = get_templating(tm_text)
+    # tm_text_pattern = tm_text_cleaned.copy()
+
+    tm_text_cleaned_original = get_templating(tm_text_original)
+    tm_text_pattern_original = tm_text_cleaned_original.copy()
+
+    pattern_map = dict(zip(tm_text_original, tm_text_pattern_original, strict=False))
+    tm_text_pattern = [pattern_map[line] for line in tm_text]
+
+    seen = set()
+    new_text_list = []
+    new_pattern_list = []
+
+    for text, pattern in zip(tm_text, tm_text_pattern, strict=False):
+        if pattern not in seen:
+            new_text_list.append(text)
+            new_pattern_list.append(pattern)
+            seen.add(pattern)
+
+    # Return the filtered lists
+    tm_text = new_text_list
+    tm_text_pattern = new_pattern_list
+    error_full = tm_text.copy()
+
+    tm_text_short_original = [text[:BATCH_WIDTH] for text in tm_text_original]
+    dict_text_pattern = dict(zip(tm_text_short_original, tm_text_pattern_original, strict=False))
+    dict_text_pattern_long = dict(zip(tm_text_original, tm_text_pattern_original, strict=False))
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
 
@@ -456,7 +505,7 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
 
     # Create templates to "unique" logs
     tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long = (
-        create_drain_clusters(tm_text, tm_text_original)
+        create_clusters(tm_text, tm_text_original)
     )
 
     tm_text_iteration_check = [tm_text[i] for i in range(len(tm_text)) if "<NUMBER> / <NUMBER>" in tm_text_pattern[i]]
@@ -540,11 +589,14 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
         dict_text_pattern = dict(zip(tm_text, tm_text_pattern, strict=True))
         dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=True))
 
-    checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
+    # checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
 
-    checkpointing_lines, checkpointing_patterns, _, _ = create_clusters_without_drain(
-        checkpointing_lines, checkpointing_lines
-    )
+    # checkpointing_lines, checkpointing_patterns, _, _ = create_clusters_without_drain(
+    #    checkpointing_lines, checkpointing_lines
+    # )
+
+    checkpointing_lines = [line for line in tm_text if "checkpoint" in line]
+    checkpointing_patterns = [line for line in tm_text_pattern if "checkpoint" in line]
 
     checkpointing_lines = checkpointing_lines[-BATCH_LLM_CALLS:]
     checkpointing_patterns = checkpointing_patterns[-BATCH_LLM_CALLS:]
@@ -636,7 +688,15 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
         application_llm_error_extraction = {"question": RunnablePassthrough()} | prompt | llm | StrOutputParser()
 
         batch_list = batch_list[-BATCH_LLM_CALLS:]
-
+        """
+        if len(batch_list_temp) == BATCH_LLM_CALLS:
+            batch_list_reverse = batch_list.copy()
+            batch_list_reverse.reverse()
+            batch_list = prioritize_lines_by_keywords(batch_list_reverse,HIGH_PRIO_WORDS)
+            batch_list = batch_list[BATCH_LLM_CALLS:]
+        else:
+            batch_list = batch_list_temp
+        """
         # First error extraction
         batch_answer = retry_operation(lambda: application_llm_error_extraction.batch(batch_list))
 
@@ -677,7 +737,15 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
         )
 
         errors_list = errors_list[-BATCH_LLM_CALLS:]
-
+        """
+        if len(errors_list_temp) == BATCH_LLM_CALLS:
+            errors_list_reverse = errors_list.copy()
+            errors_list_reverse.reverse()
+            errors_list = prioritize_lines_by_keywords(errors_list_reverse, HIGH_PRIO_WORDS)
+            errors_list = errors_list[BATCH_LLM_CALLS:]
+        else:
+            errors_list = errors_list_temp
+        """
         # Validate errors
         batch_answer = retry_operation(lambda: application_llm_error_extraction_validation.batch(errors_list))
 
@@ -783,7 +851,8 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
     for i, text in enumerate(tm_text_original):
         if check_if_iteration(text) or tm_text_pattern_original[i] in tm_text_iteration_pattern_verify:
             training_started = "JOB STARTED"
-            pattern = replace_quoted_text_with_token(text)
+            pattern = convert_paths_to_token(text)
+            pattern = replace_quoted_text_with_token(pattern)
             pattern = add_spaces_around_punctuation(pattern)
             pattern = convert_hex_to_special_token(pattern)
             pattern = convert_long_words_to_special_token(pattern)
@@ -797,7 +866,8 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
     unified_errors_iteration_cp = []
     last_cp_idx = -1
     for i, text in enumerate(tm_text_original):
-        pattern = replace_quoted_text_with_token(text)
+        pattern = convert_paths_to_token(text)
+        pattern = replace_quoted_text_with_token(pattern)
         pattern = add_spaces_around_punctuation(pattern)
         pattern = convert_hex_to_special_token(pattern)
         pattern = convert_long_words_to_special_token(pattern)

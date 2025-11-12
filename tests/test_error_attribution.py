@@ -533,7 +533,7 @@ class TestLLMOutput(unittest.TestCase):
     def test_errors_found(self):
         """Test when the log contains errors - identifies all the errors"""
         fake_llm = FakeListLLM(
-            batch_responses=[["no", "no"], ["yes"], ["yes"] * 8],
+            batch_responses=[["no", "no"], ["yes"], ["yes"] * 6],
             invoke_response=["yes", "yes"],
         )
 
@@ -675,7 +675,7 @@ class TestLLMOutput(unittest.TestCase):
     def test_e2e_stop(self):
         """Test e2e a stop case - jobid: 332148"""
         fake_llm = FakeListLLM(
-            batch_responses=[["yes"], ["yes", "yes", "yes"]],
+            batch_responses=[["yes"], ["yes"] * 7],
             invoke_response=[
                 """yes""",
                 """yes""",
@@ -728,7 +728,7 @@ class TestLLMOutput(unittest.TestCase):
         app_logs = AppLogs()
         app_logs.lines = tm_text
 
-        result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
+        result = get_attribution_from_logs(fake_llm, app_logs.lines)
 
         self.assertEqual("DONT RESTART" in result.auto_resume, True)
         self.assertEqual(len(result.application_errors_unique) == 9, True)
@@ -736,7 +736,7 @@ class TestLLMOutput(unittest.TestCase):
     def test_e2e_restart(self):
         """Test e2e a restart case - jobid: 258966"""
         fake_llm = FakeListLLM(
-            batch_responses=[["20", "20"]],
+            batch_responses=[["yes"], ["yes", "yes"], ["20", "20"]],
             invoke_response=[
                 """yes""",
                 """yes""",
@@ -775,7 +775,7 @@ class TestLLMOutput(unittest.TestCase):
         app_logs = AppLogs()
         app_logs.lines = tm_text
 
-        result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
+        result = get_attribution_from_logs(fake_llm, app_logs.lines)
 
         self.assertEqual("DONT RESTART" in result.auto_resume, False)
         self.assertEqual("RESTART" in result.auto_resume, True)
@@ -831,7 +831,7 @@ networking: 80'""",
         app_logs = AppLogs()
         app_logs.lines = tm_text
 
-        result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
+        result = get_attribution_from_logs(fake_llm, app_logs.lines)
 
         self.assertEqual("RESTART IMMEDIATE" in result.auto_resume, True)
         self.assertTrue(len(result.application_errors_unique) == 7)
@@ -850,7 +850,7 @@ networking: 80'""",
         app_logs = AppLogs()
         app_logs.lines = tm_text
 
-        result = get_attribution_from_logs(fake_llm, app_logs.lines, [], [])
+        result = get_attribution_from_logs(fake_llm, app_logs.lines)
 
         self.assertEqual("Errors not found" in result.auto_resume, True)
         self.assertEqual(result.application_errors_full, [])

@@ -44,6 +44,7 @@ pydantic-settings = "^2.11.0"
 # nvdataflow = { version = "*", source = "nv-private-pypi" }
 drain3 = "^0.9.11"
 uvicorn = "^0.37.0"
+nh3 = "^0.3.1"
 
 [tool.poetry.group.dev.dependencies]
 pre-commit = "^4.3.0"

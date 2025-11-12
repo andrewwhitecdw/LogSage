@@ -13,9 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import html
 import ipaddress
+import json
 import logging
+import os
 import re
 import string
 import time
@@ -23,6 +24,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from multiprocessing import Pool, cpu_count
 
+import nh3
 import numpy as np
 import pandas as pd
 
@@ -35,6 +37,7 @@ from logsage.auto_resume_policy.consts import (
     JOB_STARTED_NOT_DICT,
     LLM_ENDPOINT_FAILED,
     NOT_HARDWARE_WORDS,
+    PERSONAL_ENDPOINT,
 )  # .
 
 # Precompile regex patterns for better performance
@@ -42,30 +45,7 @@ NUMBER_PATTERN = re.compile(r"\d+")
 ONLY_NUMBERS_PATTERN = re.compile(r"\b\d+\b")
 QUOTED_TEXT_PATTERN = re.compile(r'(["\']).*?\1')
 HEX_PATTERN = re.compile(r"\b0x[0-9a-fA-F]+\b")
-
-# Compile common dangerous patterns once
-_RE_SCRIPT_TAGS = re.compile(r"<\s*script[^>]*>.*?<\s*/\s*script\s*>", re.IGNORECASE | re.DOTALL)
-_RE_STYLE_TAGS = re.compile(r"<\s*style[^>]*>.*?<\s*/\s*style\s*>", re.IGNORECASE | re.DOTALL)
-_RE_IFRAME = re.compile(r"<\s*(iframe|object|embed|link|meta)[^>]*>.*?<\s*/\s*\1\s*>", re.IGNORECASE | re.DOTALL)
-_RE_TAGS_SELF_CLOSE = re.compile(r"<\s*(iframe|object|embed|link|meta)[^>]*\/\s*>", re.IGNORECASE | re.DOTALL)
-
-# Remove attributes that start with "on" (onclick, onmouseover, ...)
-_RE_EVENT_ATTRS = re.compile(r'\s+on\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
-
-# Remove javascript:, vbscript:, data: URIs in href/src attributes
-_RE_JS_PROTOCOL = re.compile(
-    r'(\s+(?:href|src)\s*=\s*)(["\']?)\s*(?:javascript:|vbscript:|data:)[^"\'>\s]*\2', re.IGNORECASE
-)
-
-# Remove style attributes that contain expression() or behavior:url(...)
-_RE_DANGEROUS_STYLE = re.compile(r'\s+style\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
-_RE_CSS_EXPR = re.compile(r"expression\s*\(|behavior\s*:", re.IGNORECASE)
-
-# Remove inline JS like eval(...), new Function(...)
-_RE_JS_FUNCS = re.compile(r"eval\s*\(|new\s+Function\s*\(|setTimeout\s*\(|setInterval\s*\(", re.IGNORECASE)
-
-# Remove <...> tags left behind optionally (if you want to keep plain text only)
-_RE_ANY_TAG = re.compile(r"<[^>]+>")
+LINUX_PATH_PATTERN = re.compile(r"(/(?:[\w.-]+/)*[\w.-]+)")
 
 
 logger = logging.getLogger(__name__)
@@ -86,13 +66,60 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
         try:
             result = operation()
             return result
+
         except Exception as e:
             attempt += 1
             logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
+
             if attempt == max_retries:
+                try:
+                    list_llms = json.loads(os.environ["MODEL_LIST"])
+                except (KeyError, json.JSONDecodeError) as parse_error:
+                    logger.error(f"Failed to parse MODEL_LIST: {parse_error}")
+                    list_llms = []
+
+                if len(list_llms) > 1 and not PERSONAL_ENDPOINT:
+                    model_name = handle_text_file(mode="read")
+                    if model_name == "ExceptionFile":
+                        model_name = list_llms[1]
+                    else:
+                        model_name = get_next_text(model_name, list_llms)
+
+                    handle_text_file(mode="write", content=model_name)
+
                 logger.error(LLM_ENDPOINT_FAILED)
                 return LLM_ENDPOINT_FAILED
             time.sleep(0.5)
+
+
+def get_next_text(current_text, text_list):
+    """Return the next text after `current_text` in `text_list`, circularly.
+    If `current_text` is not found, return the first element.
+    """
+    if not text_list:
+        raise ValueError("text_list cannot be empty.")
+
+    try:
+        idx = text_list.index(current_text)
+        next_idx = (idx + 1) % len(text_list)
+        return text_list[next_idx]
+    except ValueError:
+        # current_text not found → return the first element
+        return text_list[0]
+
+
+def convert_paths_to_token(text: str, path_token: str = "<PATH>") -> str:
+    """Helper function to convert Linux paths in a log line to a token
+
+    Args:
+        text: log line
+        path_token: token to replace Linux paths
+
+    Returns:
+        text after replacement
+    """
+    tokenized_text = LINUX_PATH_PATTERN.sub(path_token, text)
+    return tokenized_text
 
 
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
@@ -462,7 +489,7 @@ def similar_with_duplicates(text1: str, text_list: list[str] | None = None) -> b
     return False
 
 
-def compress_application_log_2(
+def compress_application_log_without_num(
     errors_application_logs_full: list | None = None, compress_length: int = CONTEXT_SIZE // 2
 ) -> str:
     """Helper function to compress to list of errors to log with errors
@@ -1406,7 +1433,8 @@ def get_templating(tm_text: list | None = None) -> list:
     if tm_text is None:
         tm_text = []
 
-    tm_text_cleaned = [replace_quoted_text_with_token(text) for text in tm_text]
+    tm_text_cleand = [convert_paths_to_token(text) for text in tm_text]
+    tm_text_cleaned = [replace_quoted_text_with_token(text) for text in tm_text_cleand]
     tm_text_cleaned = [add_spaces_around_punctuation(text) for text in tm_text_cleaned]
     tm_text_cleaned = [convert_hex_to_special_token(text) for text in tm_text_cleaned]
     tm_text_cleaned = [convert_long_words_to_special_token(text) for text in tm_text_cleaned]
@@ -1416,6 +1444,7 @@ def get_templating(tm_text: list | None = None) -> list:
 
 def process_line_templating(line: str) -> str:
     """Apply all templating transformations to a single line"""
+    line = convert_paths_to_token(line)
     line = replace_quoted_text_with_token(line)
     line = add_spaces_around_punctuation(line)
     line = convert_hex_to_special_token(line)
@@ -1479,7 +1508,7 @@ def extract_attribution_explanation(text):
     attribution = attribution_match.group(1).strip().rstrip(",") if attribution_match else ""
     explanation = explanation_match.group(1).strip() if explanation_match else ""
 
-    return {"attribution": attribution, "explanation": explanation}
+    return {"attribution": text, "explanation": explanation}
 
 
 def return_lines_size(index_to_add, original_lines):
@@ -1526,59 +1555,9 @@ def expand_context(original_lines, tuples_list, max_len=CONTEXT_SIZE // 2):
             return "\n".join([original_lines[i] for i in pd.unique(sorted(index_to_add))])
 
 
-def sanitize_xss(text: str, remove_all_tags: bool = False) -> str:
-    """Heuristic XSS filter using regexes.
-    - Removes <script> and <style> tag blocks
-    - Removes iframe/object/embed/link/meta tags and self-closed equivalents
-    - Strips event handler attributes (onclick/onload/...)
-    - Removes href/src attributes that start with javascript:, vbscript:, or data:
-    - Removes style attributes and style content containing expression/behavior
-    - Removes obvious JS function calls like eval(, new Function, setTimeout(, setInterval(
-    - Optionally strips ALL remaining HTML tags (remove_all_tags=True)
-    Returns sanitized text. For final output in HTML context, prefer calling html.escape()
-    """
-    if not text:
-        return text
-
-    s = text
-
-    # remove script & style blocks
-    s = _RE_SCRIPT_TAGS.sub("", s)
-    s = _RE_STYLE_TAGS.sub("", s)
-
-    # remove iframe/object/embed/link/meta tags (block + self-closing)
-    s = _RE_IFRAME.sub("", s)
-    s = _RE_TAGS_SELF_CLOSE.sub("", s)
-
-    # strip event handler attributes
-    s = _RE_EVENT_ATTRS.sub("", s)
-
-    # strip href/src with dangerous protocols
-    s = _RE_JS_PROTOCOL.sub(r"\1\2#\2", s)  # replace with harmless '#' or remove URI
-    # alternatively: use r'\1\2\2' to remove the attribute entirely
-
-    # remove style attributes that are dangerous
-    # first find style attributes and remove if they contain 'expression' or 'behavior:'
-    def _strip_bad_style(match):
-        a = match.group(0)
-        if _RE_CSS_EXPR.search(a):
-            return ""  # drop entire style attr
-        return a  # keep style attribute if it doesn't contain obvious patterns
-
-    s = _RE_DANGEROUS_STYLE.sub(_strip_bad_style, s)
-
-    # remove inline JS function calls
-    s = _RE_JS_FUNCS.sub("", s)
-
-    # Optionally drop any remaining tags to produce plain text
-    if remove_all_tags:
-        s = _RE_ANY_TAG.sub("", s)
-
-    # Finally, escape remaining angle brackets to be safe when embedding back into HTML
-    s = html.escape(s)
-
-    # You may want to unescape common safe entities, but usually escaping is safest.
-    return s
+def sanitize_xss(text: str):
+    text = nh3.clean(text)
+    return text
 
 
 def extract_answer(text: str) -> str:
@@ -1587,3 +1566,76 @@ def extract_answer(text: str) -> str:
     cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
     # Strip whitespace and return the remaining text
     return cleaned.strip()
+
+
+def handle_text_file(mode="read", content=None, filename="model.txt", append=False):
+    """Read or write text to a file.
+
+    Parameters:
+    -----------
+    mode : str
+        "read" or "write"
+    content : str or list
+        Text or list of strings to write (ignored if mode="read")
+    filename : str
+        File path (default: "model.txt")
+    append : bool
+        If True and mode="write", appends instead of overwriting
+
+    Returns:
+    --------
+    str or list[str] or None
+        - Returns file content (as list of lines) if reading
+        - None if writing
+    """
+    if mode == "write":
+        if content is None:
+            return "ExceptionFile"
+
+        # Normalize list or string input
+        if isinstance(content, list):
+            content = "\n".join(map(str, content))
+
+        file_mode = "a" if append else "w"
+        with open(filename, file_mode, encoding="utf-8") as f:
+            f.write(content + ("\n" if not content.endswith("\n") else ""))
+
+    elif mode == "read":
+        if not os.path.exists(filename):
+            # Return empty list instead of error
+            return "ExceptionFile"
+
+        with open(filename, encoding="utf-8") as f:
+            return f.readline().strip()
+
+    else:
+        return "ExceptionFile"
+
+
+def prioritize_lines_by_keywords(log_lines, keywords):
+    """Reorder log lines based on keyword priority.
+    Lines with the first keyword appear first, then the second, etc.
+    Lines without any keyword appear at the end.
+
+    Args:
+        log_lines (list[str]): List of log lines.
+        keywords (list[str]): Keywords in priority order.
+
+    Returns:
+        list[str]: Reordered log lines.
+    """
+    prioritized = []
+    remaining = log_lines.copy()
+
+    # Process keywords in order
+    for kw in keywords:
+        kw_lower = kw.lower()
+        matches = [line for line in remaining if kw_lower in line.lower()]
+        prioritized.extend(matches)
+        # Remove matched lines from remaining
+        remaining = [line for line in remaining if line not in matches]
+
+    # Append lines without any keywords at the end
+    prioritized.extend(remaining)
+
+    return prioritized

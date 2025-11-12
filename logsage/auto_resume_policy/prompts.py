@@ -71,7 +71,6 @@ Log:
 {question}
 Answer:
 """
-# 11. Return **"no"** if the line shows a FileNotFoundError or similar error with a randomized path and the application did not close cleanly.
 
 template_app_iteration = """
 You are an expert in analyzing AI training logs.
@@ -358,15 +357,16 @@ Instructions to not cordon the nodes:
 1. Issues not related to hardware failures should return "Nodes: None" with low confidence.
 2. Software issues should return "Nodes: None" with low confidence.
 3. Root cause is software — return "Nodes: None" with low confidence.
-4. Errors across many nodes likely indicate systematic issues — return "Nodes: None" with low confidence.
-5. Collective operations are software issues — return "Nodes: None" with low confidence.
-6. NCCL collective operation timeout — return "Nodes: None" with low confidence.
-7. Disk insufficient memory — return "Nodes: None" with low confidence.
-8. GPU insufficient memory — return "Nodes: None" with low confidence.
-9. CPU insufficient memory — return "Nodes: None" with low confidence.
-10. Connection issues to a server — return "Nodes: None" with low confidence.
-11. Hardware file system or storage issues — return "Nodes: None" with low confidence.
-12. Any other non-hardware guesses — return "Nodes: None" with low confidence.
+4. If there is no main issue and only secondary issues are present — return "Nodes: None" with low confidence.
+5. Errors across many nodes likely indicate systematic issues — return "Nodes: None" with low confidence.
+6. Collective operations are software issues — return "Nodes: None" with low confidence.
+7. NCCL collective operation timeout — return "Nodes: None" with low confidence.
+8. Disk insufficient memory — return "Nodes: None" with low confidence.
+9. GPU insufficient memory — return "Nodes: None" with low confidence.
+10. CPU insufficient memory — return "Nodes: None" with low confidence.
+11. Connection issues to a server — return "Nodes: None" with low confidence.
+12. Hardware file system or storage issues — return "Nodes: None" with low confidence.
+13. Any other non-hardware guesses — return "Nodes: None" with low confidence.
 
 Additional instructions:
 1. Consider all errors together; if unrelated, evaluate separately.
@@ -399,15 +399,16 @@ Instructions to cordon the nodes:
 Instructions to not cordon the nodes:
 1. Issues not related to hardware failures — return "Node: None" with low confidence.
 2. Software issues — return "Node: None" with low confidence.
-3. Errors across many nodes (systematic issues) — return "Node: None" with low confidence.
-4. Collective operations — return "Node: None" with low confidence.
-5. NCCL collective operation timeout — return "Node: None" with low confidence.
-6. Disk insufficient memory — return "Node: None" with low confidence.
-7. GPU insufficient memory — return "Node: None" with low confidence.
-8. CPU insufficient memory — return "Node: None" with low confidence.
-9. Many nodes reporting connection issues to multiple nodes — return "Node: None" with low confidence.
-10. Hardware filesystem or storage issues — return "Node: None" with low confidence.
-11. Any other non-hardware guesses — return "Node: None" with low confidence.
+3. If there is no main issue and only secondary issues are present — return "Node: None" with low confidence.
+4. Errors across many nodes (systematic issues) — return "Node: None" with low confidence.
+5. Collective operations — return "Node: None" with low confidence.
+6. NCCL collective operation timeout — return "Node: None" with low confidence.
+7. Disk insufficient memory — return "Node: None" with low confidence.
+8. GPU insufficient memory — return "Node: None" with low confidence.
+9. CPU insufficient memory — return "Node: None" with low confidence.
+10. Many nodes reporting connection issues to multiple nodes — return "Node: None" with low confidence.
+11. Hardware filesystem or storage issues — return "Node: None" with low confidence.
+12. Any other non-hardware guesses — return "Node: None" with low confidence.
 
 Additional instructions:
 1. Consider all errors together; if unrelated, evaluate separately.
@@ -446,91 +447,6 @@ Node: <node>, Confidence: <confidence>, Justification: <justification>
 "
 """
 
-cordon_node_global_template_notnum = """
-You are an expert on application logs. You will receive errors related to a job running across multiple nodes.
-Based on the errors, provide a confidence level for recommending whether to cordon (make unschedulable) nodes or not.
-
-Instructions to cordon the nodes:
-1. Hardware failures related to nodes — recommend cordoning the affected nodes.
-2. NCCL hardware issues or RDMA issues — recommend cordoning the affected node with high confidence.
-3. Multiple hardware issues on the same node — recommend cordoning with high confidence.
-4. Networking connection timeouts reported from a single compute node — recommend cordoning with high confidence.
-5. GPU or node memory exhaustion from a single node — recommend cordoning with high confidence.
-
-Instructions to not cordon the nodes:
-1. Issues not related to hardware failures — return "Nodes: None" with low confidence.
-2. Software issues — return "Nodes: None" with low confidence.
-3. Root cause is software — return "Nodes: None" with low confidence.
-4. Errors across many nodes (systematic issues) — return "Nodes: None" with low confidence.
-5. Collective operations — return "Nodes: None" with low confidence.
-6. NCCL collective operation timeout — return "Nodes: None" with low confidence.
-7. Disk insufficient memory — return "Nodes: None" with low confidence.
-8. CPU insufficient memory — return "Nodes: None" with low confidence.
-9. Connection issues to a server — return "Nodes: None" with low confidence.
-10. Hardware filesystem or storage issues — return "Nodes: None" with low confidence.
-11. Any other non-hardware guesses — return "Nodes: None" with low confidence.
-
-Additional instructions:
-1. Base your decision on all related errors together; if errors are unrelated, evaluate separately.
-2. Errors are in chronological order.
-3. Multiple nodes with the same error should have the same confidence.
-4. Return all nodes recommended to cordon.
-5. Do not add headers, footers, or extra information.
-6. Identify the node name or IP that is the root cause; if not identifiable, return "Nodes: None".
-
-Your answer **must** follow this exact structure:
-
-"
-Nodes: <nodes>, Confidence: <confidence>, Justification: <justification>
-"
-
-<Nodes> — node names or IPs, can include multiple nodes.
-<Confidence> — numeric value between 0-100.
-<Justification> — explanation why to cordon.
-"""
-
-cordon_node_global_1o1_template_notnum = """
-You are an expert on application logs. You will receive errors related to a job running across multiple nodes.
-Based on the errors, provide a confidence level for recommending whether to cordon (make unschedulable) nodes or not.
-
-Instructions to cordon the nodes:
-1. If hardware failures related to nodes are identified, recommend cordoning the affected nodes.
-2. If NCCL hardware issues or RDMA issues are identified, recommend cordoning the affected node with high confidence.
-3. Multiple hardware issues on the same node indicate cordoning with high confidence.
-4. Networking connection timeouts reported from a single compute node indicate cordoning with high confidence.
-
-Instructions to not cordon the nodes:
-1. Issues not related to hardware failures should return "Nodes: None" with low confidence.
-2. Software issues should return "Nodes: None" with low confidence.
-3. Root cause is software — return "Nodes: None" with low confidence.
-4. Errors across many nodes likely indicate systematic issues — return "Nodes: None" with low confidence.
-5. Collective operations are software issues — return "Nodes: None" with low confidence.
-6. NCCL collective operation timeout — return "Nodes: None" with low confidence.
-7. Disk insufficient memory — return "Nodes: None" with low confidence.
-8. GPU insufficient memory — return "Nodes: None" with low confidence.
-9. CPU insufficient memory — return "Nodes: None" with low confidence.
-10. Connection issues to a server — return "Nodes: None" with low confidence.
-11. Hardware file system or storage issues — return "Nodes: None" with low confidence.
-12. Any other non-hardware guesses — return "Nodes: None" with low confidence.
-
-Additional instructions:
-1. Consider all errors together; if unrelated, evaluate separately.
-2. Errors are in chronological order.
-3. Multiple nodes with the same error should have the same confidence.
-4. Return all nodes recommended to cordon.
-5. Do not add headers, footers, or extra information.
-
-Your answer **must** follow this structure exactly:
-
-"
-Nodes: <nodes>, Confidence: <confidence>, Justification: <justification>
-"
-
-<Nodes> — node names or IPs, can include multiple nodes.
-<Confidence> — numeric value between 0-100.
-<Justification> — explanation why to cordon.
-"""
-
 suggest_no_checkpoint_stop = """
 Follow these instructions carefully:
 
@@ -548,7 +464,6 @@ Follow these instructions carefully:
 12. Identify the primary cause of the errors and distinguish any secondary symptoms or side effects of the issue to determine the appropriate policy.
 13. Transient issues have lower priority in determining the appropriate policy.
 """
-# 12. If the issues are not confirmed and you not sure 100% - Suggest to RESTART THE JOB IMMEDIATELY.
 
 suggest_no_checkpoint_restart = """
 Follow these instructions carefully:
@@ -619,37 +534,40 @@ Your output should be a clear, actionable explanation of the steps needed to res
 """
 
 attribution_category_template = """
-Please identify the most critical error and attribute it into one or two of the following categories, if applicable.
-If two categories are clearly relevant, include both.
-Watchdog collective operation timeouts are secondary symptom or side effect, identify the primary cause, and use it to suggest the policy.
-Infrastructure – e.g., GPU, CPU, NIC hardware failures, ECC error, PCIe or I/O controller issues, networking problems, database connectivity failures, link instability.
-Data – e.g., data formatting issues, corrupted data.
-Model – e.g., incorrect model hyperparameters, invalid model structure, exploding gradients.
-Configuration – e.g., incorrect job or application configuration.
-Application – e.g., failures originating from application-level logic.
-Communication – e.g., synchronization issues, communication timeouts between nodes.
-Code – e.g., syntax errors, logic bugs in the code.
-Software – e.g., library incompatibility, missing or conflicting dependencies.
-Disk – e.g., out of disk space, I/O errors, mount failures.
-Memory – e.g., CPU/GPU out-of-memory errors, memory fragmentation, segfaults or bus errors due to invalid memory access.
-Missing files/variables – e.g., missing checkpoints, dataset files, or required environment variables.
+You are an expert in analyzing distributed training system logs.
+You will receive error logs from large-scale applications.
+Your task is to identify the most critical error and provide a clear, detailed attribution describing the main cause of failure.
 
-This is the output format:
-'
-Attribution: <attribution>
-Explanation: <explanation>
-'
+Instructions:
+1. Identify the primary issue (root cause) — not a side effect.
+   - Errors such as watchdog collective operation timeouts, exit codes, or hang detections are secondary symptoms.
+   - If they appear, find the underlying cause that triggered them.
+2. Provide a descriptive attribution that explains what happened and why — include context about the failure,
+   its nature, and any technical clues that support the attribution.
+   - Keep it factual and concise (1-2 sentences).
+3. If there is no main issue and only secondary issues are present, explicitly state that.
+4. Do not include speculations, or notes beyond the final attribution.
+
+Output Format:
+'Attribution: <detailed description of the main issue, cause, and context>'
 """
 
 attribution_infra_template = """
-Please identify the most critical error and attribute it as an infrastructure.
-Infrastructure – e.g., GPU, CPU, NIC hardware failures, ECC error, PCIe or I/O controller issues, networking problems, database connectivity failures, link instability.
+You are an expert in analyzing distributed training system logs.
+You will receive error logs from large-scale applications running on distributed hardware systems (e.g., GPU, CPU, NIC, memory, or interconnects).
+Your task is to identify the most critical hardware-related error and provide a clear, detailed attribution describing the main cause of failure.
 
-This is the output format:
-'
-Attribution: Infrastructure
-Explanation: <explanation>
-'
+Instructions:
+1. Identify the primary hardware issue (root cause) — not a side effect.
+   - Errors such as watchdog collective operation timeouts, exit codes, or hang detections are secondary symptoms.
+   - If they appear, find the underlying hardware or communication failure that triggered them.
+2. Provide a descriptive attribution that explains what happened and why — include context about the failure,
+   its nature, and any technical clues that support the attribution.
+   - Keep it factual and concise (1-2 sentences).
+3. Do not include speculations, or notes beyond the final attribution.
+
+Output Format:
+'Attribution: <detailed description of the main hardware issue, cause, and context>'
 """
 
 template_application_crash_check = """

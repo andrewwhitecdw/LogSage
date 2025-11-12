@@ -83,23 +83,17 @@ class ApplicationData:
 class ErrorAttribution(BaseModel):
     application_errors_full: list = []
     application_errors_unique: list = []
-    syslogs_errors_full: list = []
-    syslogs_errors_unique: list = []
     auto_resume: str
     auto_resume_verbose: str
     attribution: str
-    attribution_verbose: str
 
 
 class ErrorAttributionWithJobId(BaseModel):
     application_errors_full: list = []
     application_errors_unique: list = []
-    syslogs_errors_full: list = []
-    syslogs_errors_unique: list = []
     auto_resume: str
     auto_resume_verbose: str
     attribution: str
-    attribution_verbose: str
     job_id: str
 
 

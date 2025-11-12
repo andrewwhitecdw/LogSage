@@ -27,7 +27,8 @@ from logsage.auto_resume_policy.consts import (
     BATCH_LLM_CALLS,
     CONTEXT_SIZE,
     DOMAIN_SIZE,
-    HARDWARE_THR,
+    HARDWARE_THR_CATEGORY,
+    HARDWARE_THR_LINE,
     ISOLATION_COUNT,
     LLM_ENDPOINT_FAILED,
     POLICIES,  # .
@@ -35,15 +36,12 @@ from logsage.auto_resume_policy.consts import (
 from logsage.auto_resume_policy.prompts import (
     attribution_category_template,
     attribution_infra_template,
-    cordon_node_global_1o1_template_notnum,  # .
     cordon_node_global_1o1_template_num,
-    cordon_node_global_template_notnum,
     cordon_node_global_template_num,
     suggest_no_checkpoint_restart,
     suggest_no_checkpoint_stop,
     suggest_yes_checkpoint_restart,
     suggest_yes_checkpoint_stop,
-    suggest_yes_checkpoint_stop_extension,
     template_app_error_cat,
     template_compute_networking_prompt,
     template_hardware_category_prompt,
@@ -56,10 +54,10 @@ from logsage.auto_resume_policy.utils import (
     check_if_iteration,
     check_less_three,
     compress_application_log,
-    compress_application_log_2,
     compress_application_log_ordered,
     compress_application_log_ordered_cut,
     compress_application_log_ordered_user_rec,
+    compress_application_log_without_num,
     extract_attribution_explanation,  # .
     get_hardware_regex_errors,
     get_not_hardware_regex_errors,
@@ -134,12 +132,8 @@ def get_attribution_infra(llm, app_data):
     )
     application_log_user_rec = sanitize_log_text(application_log_user_rec)
 
-    template_proposed_solution = (
-        f"""Provide attribution for the following errors:
-            These are the application errors: {application_log_user_rec}
-            """
-        + attribution_infra_template
-    )
+    template_proposed_solution = f"""{attribution_infra_template}
+        These are the application errors: {application_log_user_rec}"""
 
     prompt_prop_sol = PromptTemplate.from_template(template_proposed_solution)
 
@@ -222,8 +216,8 @@ def get_proposed_solution_cat(
     if (
         "HARDWARE" in result_dict
         and (
-            hardware_score >= HARDWARE_THR
-            or (hardware_score + numerical_instability_score >= HARDWARE_THR and hardware_score >= 20)
+            hardware_score >= HARDWARE_THR_CATEGORY
+            or (hardware_score + numerical_instability_score >= HARDWARE_THR_CATEGORY and hardware_score >= 20)
         )
     ) or result_sol == LLM_ENDPOINT_FAILED:
         # identify the faulty node
@@ -297,7 +291,11 @@ def check_restart_or_stop(log_text: str) -> str:
 
 
 def get_proposed_solution_policies(
-    llm: ChatNVIDIA, policies: list, app_data: ApplicationData, attribution: bool = True, verbose: bool = True
+    llm: ChatNVIDIA,
+    policies: list,
+    app_data: ApplicationData,
+    attribution: bool = True,
+    verbose: bool = True,
 ) -> tuple[str, str, str]:
     """Function to recommend resume policy
 
@@ -347,17 +345,18 @@ def get_proposed_solution_policies(
     logger.info(f"Checkpointing status: {app_data.checkpoint_saved}")
     logger.info(f"Training status: {app_data.training_started}")
 
-    if not app_data.checkpoint_saved and app_data.training_started == "JOB NOT STARTED":
+    # if not app_data.checkpoint_saved and app_data.training_started == "JOB NOT STARTED":
+    if not app_data.checkpoint_saved:
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_stop
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_restart
     else:
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_stop
-        if app_data.checkpoint_saved:
-            policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] += "\n" + suggest_yes_checkpoint_stop_extension
+        # if app_data.checkpoint_saved:
+        #    policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] += "\n" + suggest_yes_checkpoint_stop_extension
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_restart
 
     # General instructions
-    if app_data.training_started == "JOB STARTED" or app_data.checkpoint_saved:
+    if app_data.checkpoint_saved:  # app_data.training_started == "JOB STARTED" or app_data.checkpoint_saved:
         if not flag_remove:
             template_policy_instructions = template_policy_instructions_training_started
         else:
@@ -403,49 +402,8 @@ def get_proposed_solution_policies(
     result_proposed_sol = ""
 
     if attribution:
-        application_log_user_rec, flag_remove = compress_application_log_ordered_user_rec(
-            app_data.application_errors_list_iteration,
-            app_data.traceback_dict,
-            app_data.iteration_patterns,
-            app_data.training_started,
-            CONTEXT_SIZE,
-        )
-        application_log_user_rec = sanitize_log_text(application_log_user_rec)
-
-        template_main_issue = f"""I will provide you text, find the main issue:
-                        This is the text: {justification}
-                        Output:
-                        Main issue from the logs: <main_issue>
-                        """
-
-        prompt_main_issue = PromptTemplate.from_template(template_main_issue)
-
-        main_issue_chain = (
-            {"context": RunnablePassthrough(), "question": RunnablePassthrough()}
-            | prompt_main_issue
-            | llm
-            | StrOutputParser()
-        )
-
-        result_main_issue = retry_operation(lambda: main_issue_chain.invoke(template_main_issue))
-
-        if result_main_issue == LLM_ENDPOINT_FAILED:
-            result_main_issue = result_main_issue + ", Use the main issue to explain the attribution."
-        else:
-            result_main_issue = ""
-
-        intermittent = ""
-        if "STOP" not in restart_or_stop:
-            intermittent = "because the issue intermittent."
-
-        template_proposed_solution = (
-            f"""Provide attribution for the following errors:
-                These are the application errors: {application_log_user_rec}
-                It's recommended to: {restart_or_stop} to next job {intermittent}
-                {result_main_issue}
-                """
-            + attribution_category_template
-        )
+        template_proposed_solution = f"""{attribution_category_template}
+            These are the application errors: {application_log}"""
 
         prompt_prop_sol = PromptTemplate.from_template(template_proposed_solution)
 
@@ -493,27 +451,9 @@ def replace_number_with_rank(text: str) -> str:
     return text
 
 
-def get_gpu_rank(text: str) -> str:
-    """Helper function to extract rank
-
-    Args:
-        text: Log line
-
-    Returns:
-        Extract rank from text
-    """
-    text = text.strip()
-    match = re.match(r"^(\d+):", text)
-    number = ""
-    if match:
-        number = match.group(1)
-        number = int(number)
-    return str(number)
-
-
-def get_gpu_rank(text: str) -> int | None:
+def get_gpu_rank(text: str) -> int | str:
     match = _rank_re.match(text)
-    return int(match.group(1)) if match else None
+    return int(match.group(1)) if match else ""
 
 
 def get_node(text: str) -> str:
@@ -660,13 +600,17 @@ def get_cordon_nodes(
     # Categorize the hardware application errors
     batch_conf = categorize_errors(llm, unique_application_errors)
 
-    # Extract all the hardware errors >= 60 confidence
+    # Extract all the hardware errors >= HARDWARE_THR_LINE confidence
     conf_pattern = dict(zip(patterns_errors, batch_conf, strict=True))
 
-    errors_list_hardware_patterns = [patterns_errors[i] for i in range(len(patterns_errors)) if batch_conf[i] >= 60]
+    errors_list_hardware_patterns = [
+        patterns_errors[i] for i in range(len(patterns_errors)) if batch_conf[i] >= HARDWARE_THR_LINE
+    ]
 
     errors_list_hardware_raw = [
-        unique_application_errors[i] for i in range(len(unique_application_errors)) if batch_conf[i] >= 60
+        unique_application_errors[i]
+        for i in range(len(unique_application_errors))
+        if batch_conf[i] >= HARDWARE_THR_LINE
     ]
 
     errors_list_hardware_list = [
@@ -684,7 +628,7 @@ def get_cordon_nodes(
         or (
             get_gpu_rank(error[0]) != ""
             and get_gpu_rank(error[0]) in hardware_gpu_ranks
-            and conf_pattern.get(error[1], 0) > 10
+            and conf_pattern.get(error[1], 0) > 0
         )
     ]
 
@@ -712,15 +656,11 @@ def get_cordon_nodes(
     if len(errors_list_hardware_full) > 0 or len(errors_list_hardware_full_no_gpu) > 0:
         gpu_ranks_flag = True
 
-        if len(errors_list_hardware_full) > 0:
-            cordon_node_global_template = cordon_node_global_template_num
+        cordon_node_global_template = cordon_node_global_template_num
 
-            cordon_node_global_1o1_template = cordon_node_global_1o1_template_num
-        else:
-            cordon_node_global_template = cordon_node_global_template_notnum
+        cordon_node_global_1o1_template = cordon_node_global_1o1_template_num
 
-            cordon_node_global_1o1_template = cordon_node_global_1o1_template_notnum
-
+        if len(errors_list_hardware_full) == 0:
             errors_list_hardware_full = errors_list_hardware_full_no_gpu
 
             gpu_ranks_flag = False
@@ -737,7 +677,7 @@ def get_cordon_nodes(
 
         if len(errors_list_hardware_full) > 0:
             if gpu_ranks_flag:
-                application_log_hardware = compress_application_log_2(errors_list_hardware_full)
+                application_log_hardware = compress_application_log_without_num(errors_list_hardware_full)
             else:
                 application_log_hardware = "\n".join([error[0] for error in errors_list_hardware_full])
                 application_log_hardware = application_log_hardware[:CONTEXT_SIZE]
@@ -829,7 +769,7 @@ def get_cordon_nodes(
                     Additional information: {training_started_text}, take it in consideration when suggesting to cordon or not. If the errors happened before the the job training running  - probably you don't have to cordon the nodes.
 
                     """
-                    application_log_hardware = compress_application_log_2(errors_list_hardware_full)
+                    application_log_hardware = compress_application_log_without_num(errors_list_hardware_full)
                     application_log_hardware = "\n".join(pd.unique(application_log_hardware.split("\n")))
                     application_log_hardware = sanitize_log_text(application_log_hardware)
 

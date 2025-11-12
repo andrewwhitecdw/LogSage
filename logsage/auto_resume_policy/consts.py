@@ -16,15 +16,18 @@
 BATCH_WIDTH = 1000  # Numbers of tokens per batch
 CONTEXT_SIZE = 100_000  # Max token context length for LLM analysis window
 BATCH_LLM_CALLS = 50  # Max concurrent LLM calls
-NUMBER_LAST_LINES = -1  # Use -1 to process all lines
+NUMBER_LAST_LINES = 1_000_000  # Use -1 to process all lines
 
 DOMAIN_SIZE = 8  # Number of GPUs per domain (Hopper: 8, Blackwell: 4)
 ISOLATION_COUNT = 2  # Maximum number of nodes to isolate upon hardware failure
 
-llm_model = "nvdev/meta/llama-3.3-70b-instruct"  # Default model for log attribution
+XSS_FILTERING = True
+
+PERSONAL_ENDPOINT = True
 
 ERROR_WORDS = [
-    "runtimeerror:nvonly",
+    "runtimeerror:",
+    "nvonly",
     "ibv_modify_qp",
     "nccl warn",
     "net/ib",
@@ -34,8 +37,9 @@ ERROR_WORDS = [
     "cuda failure",
     "segmentation fault",
     "userbuffers.cu",
-    "pushrecv",
 ]
+
+HIGH_PRIO_WORDS = ["error:", "exception:", "error(", "exception(", "error", "exception", "failure", "crash"]
 
 HARDWARE_WORDS = [
     "uncorrectable ECC error encountered",
@@ -47,7 +51,7 @@ HARDWARE_WORDS = [
     "NET/IB : Unable to open device",
     "Failed to initialize rdma protocol",
     "NET/IB : Got async event : local catastrophic error",
-    "NVML: Failed to get usage(999): Unknown Error",
+    "NVML: Failed to get usage",
 ]
 
 NOT_HARDWARE_WORDS = [
@@ -90,6 +94,7 @@ JOB_STARTED_NOT_DICT = {
 
 POLICIES = ["Suggest to NOT RESTART THE JOB IMMEDIATELY", "Suggest to RESTART THE JOB IMMEDIATELY"]
 
-HARDWARE_THR = 40
+HARDWARE_THR_CATEGORY = 40
+HARDWARE_THR_LINE = 60
 
 LLM_ENDPOINT_FAILED = "LLM ENDPOINT FAILED"
