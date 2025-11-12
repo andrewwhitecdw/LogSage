@@ -18,30 +18,9 @@ Main modules:
 - `error_extraction.py`: Extracts application errors and key traces
 - `error_attribution.py`: Assigns error categories and recommends actions
 - `log_sage.py`: logsage pipeline process
-- `server.py`: FastAPI service exposing the analysis as HTTP endpoints
 - `config.py`: Strongly-typed settings via environment variables
 - `attribution_classes.py`: Pydantic models for requests/responses
 - `utils.py`, `prompts.py`: Helper utilities and LLM prompts
-
-## Architecture
-
-High-level flow:
-
-1. A client calls the API to create an `attribution_id` for a job
-2. Logs for that job are pushed to the API
-3. The service parses and aggregates log lines per `attribution_id`
-4. The LLM is invoked (with heuristics) to produce error attribution and policy
-5. The client retrieves the final attribution using the `attribution_id`
-
-API flow:
-
-```
-Client ── create attribution_id ──▶ API (server.py)
-        ◀────────── id ───────────
-Client ── push/fetch logs ───────▶ API ▷ parse & store (log_sage.py)
-Client ── request attribution ───▶ API ▷ LLM (ChatNVIDIA) ▷ result
-        ◀──────── attribution ───
-```
 
 ## Configuration
 
@@ -61,81 +40,160 @@ The following constants are defined and used across the system for batching, tra
 
 - `BATCH_WIDTH` = 1000        # Numbers of tokens per batch
 - `BATCH_LLM_CALLS` = 50      # Max concurrent LLM calls
-- `NUMBER_LAST_LINES` = -1    # Use -1 to process all lines
+- `NUMBER_LAST_LINES` = 1_000_000    # Use -1 to process all lines
 - `CONTEXT_SIZ` = 100_000    # Max token context length for LLM analysis window
 
 - `DOMAIN_SIZE` = 8           # Number of GPUs per domain (Hopper: 8, Blackwell: 4)
 - `ISOLATION_COUNT` = 2       # Maximum number of nodes to isolate upon hardware failure
 
-## Run
+- `XSS_FILTERING` = True           # Enable XSS filtering
+- `PERSONAL_ENDPOINT` = True       # Use NVIDIA NIM personal endpoint
 
-Run the API server locally:
+## Key Functionalities
 
-```bash
-# Option 1: helper script
-python -m logsage.auto_resume_policy.run_server
-# or
-python logsage/auto_resume_policy/run_server.py
+1. LLM Initialization
 
-# Option 2: uvicorn directly
-uvicorn logsage.auto_resume_policy.server:app --host 0.0.0.0 --port 8000 --reload
-```
+- Function: `get_llm()`
 
-Useful URLs once running:
-- Swagger UI: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
-- OpenAPI JSON: `http://localhost:8000/openapi.json`
+  Initializes and returns an instance of the NVIDIA Chat LLM (ChatNVIDIA) for text-based analysis.
 
-## API Reference (server.py)
+- Supports:
 
-### Health
+  Personal endpoints via registered custom model endpoints.
 
-GET `/healthz`
-- Returns: `{ "status": "OK" }`
+  Fallback model logic in case of failure.
 
-GET `/version`
-- Returns basic version info: `{ version, api, python }`
+  Automatic configuration through Config and environment variables.
 
-### Error Analysis
+  Ensures stable LLM setup with retry logic and logging.
 
-POST `/errors/attribution_id`
-- Purpose: Generate a unique `attribution_id` for a job
-- Body (`NewAttributionRequest`):
-  - `job_id`: string
-- Response (`AttributionID`):
-  - `attribution_id`: string
+2. Log Analysis & Attribution
 
-POST `/errors/logs`
-- Purpose: Submit log streams for later analysis under an `attribution_id`
-- Body (`LogsRequest`):
-  - `attribution_id`: string
-  - `log_stream`: string containing JSON (see structure below)
-- Response (`AppLogsLen`):
-  - `lines_len`: int (number of ingested log lines)
+   - From Log Files
 
-POST `/errors/attribution`
-- Purpose: Run LLM-driven error attribution using a previously generated `attribution_id`
-- Body (`AttributionRequest`):
-  - `attribution_id`: string
-- Response (`ErrorAttribution` as declared; implementation includes job_id):
-  - `application_errors_full`: list
-  - `application_errors_unique`: list
-  - `auto_resume`: string (policy suggestion)
-  - `auto_resume_verbose`: string
-  - `attribution`: string (summary)
-  - `job_id`: string (present in implementation)
+     Function: `get_attribution_from_file(log_path, isolation, attribution, verbose)`
+     
+     Reads and analyzes log files directly from disk.
 
-### Typical Workflow
+     Performs:
 
-1. Create an attribution ID for your job: `POST /errors/attribution_id`
-2. Ingest logs for that ID via `POST /errors/logs`
-3. Request analysis: `POST /errors/attribution`
-4. Inspect `auto_resume`, `attribution`, and error lists to decide next actions
+     Error extraction using `return_application_errors()`.
+   
+     Resume policy and attribution inference via `get_proposed_solution_cat()`.
+   
+     Returns structured results in an `ErrorAttribution` object including:
+   
+     - Full and unique errors.
+     
+     - Suggested auto-resume policy. 
+     
+     - Attribution metadata.
+     
+     Includes optional XSS sanitization for web-safe display.
 
-### Authentication & Security
+   - From Memory (Logs Dict)
 
-- No authentication is currently enforced by the service
-- Consider adding an API key gateway or proxy before exposing publicly
+     Function: `get_attribution_from_attribution_id(llm, attribution_id)`
+
+     Retrieves and analyzes logs that were previously stored in memory under a unique attribution ID.
+   
+     Produces an ErrorAttributionWithJobId object, linking analysis results to a job ID.
+   
+     Performs periodic cleanup of expired entries to maintain memory hygiene.
+
+   - From Log Lines
+
+   Function: `get_attribution_from_logs(llm, log_lines)`
+
+   Provides direct in-memory attribution for logs supplied as a Python list.
+
+   Ideal for streaming or interactive analysis scenarios.
+
+3. Log Storage and Management
+
+   - Attribution ID Generation
+
+   Function: `generate_attribution_id(job_id, user_id="")`
+
+   Creates a unique attribution identifier using UUID.
+
+   Initializes a new entry in the global logs dictionary (`logs_dict`).
+
+   Associates the attribution ID with a specific job and user.
+
+   - Log Appending
+
+   Function: `append_logs(attribution_id, app_logs)`
+
+   Appends incoming log lines to an existing attribution entry.
+
+   Automatically updates the entry timestamp.
+
+   Supports both legacy list-based and new dict-based formats.
+
+   Returns the total number of lines currently stored.
+
+   - Log Cleanup
+
+   Function: `clean_logs_dict()`
+
+   Automatically removes entries older than 24 hours (`LOG_EXPIRY_SECONDS`).
+
+   Ensures memory efficiency and prevents stale data accumulation.
+
+   Cleans associated mappings (`attributionid_jobid_dict`, `attributionid_userid_dict`).
+
+4. Log Parsing Utility
+
+   Function: `split_by_cycle(log_lines)`
+
+   Splits logs into chunks based on Cycle: N markers.
+
+   Useful for analyzing logs that represent iterative training cycles or repeated execution loops.
+
+   Returns a list of log chunks, each corresponding to one cycle.
+
+5. Command-Line Interface (CLI)
+
+   Entry Point: `main()`
+
+   Enables execution from the command line for direct log analysis.
+
+   Accepts:
+
+      `filepath` – Path to the log file to analyze.
+
+      `--isolation` – Enable isolation mode.
+
+      `--attribution` – Enable attribution mode.
+
+      `--verbose` – Enable verbose output.
+
+   Produces `ErrorAttribution` results for further processing or display.
+
+## Supporting Components
+
+- Global Structures:
+
+  `logs_dict`: Stores active logs and timestamps per attribution ID.
+
+  `attributionid_jobid_dict`: Maps attribution IDs to job IDs.
+
+  `attributionid_userid_dict`: Maps attribution IDs to user IDs.
+
+  `cache_dict and cache_user_dict`: LRU caches to optimize repeated LLM queries.
+
+- Thread Safety:
+
+  Protected by a global Lock (logs_lock) to prevent race conditions during concurrent updates.
+
+- Security Features:
+
+  1. XSS Filtering: Sanitizes model outputs before display. 
+  
+  2. Path Safety: Prevents unsafe log path construction. 
+  
+  3. Access Control: Uses unique attribution IDs for user/job isolation.
 
 ## Notes on Models
 
