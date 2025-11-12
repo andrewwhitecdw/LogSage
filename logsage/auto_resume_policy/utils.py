@@ -13,21 +13,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import html
 import ipaddress
+import json
 import logging
+import os
 import re
 import string
 import time
-import os, json
 from collections import Counter, defaultdict
 from functools import lru_cache
 from multiprocessing import Pool, cpu_count
 
+import nh3
 import numpy as np
 import pandas as pd
-
-import nh3
 
 from logsage.auto_resume_policy.consts import (
     BENIGN_WORDS,
@@ -37,7 +36,8 @@ from logsage.auto_resume_policy.consts import (
     HARDWARE_WORDS,
     JOB_STARTED_NOT_DICT,
     LLM_ENDPOINT_FAILED,
-    NOT_HARDWARE_WORDS, PERSONAL_ENDPOINT,
+    NOT_HARDWARE_WORDS,
+    PERSONAL_ENDPOINT,
 )  # .
 
 # Precompile regex patterns for better performance
@@ -45,7 +45,7 @@ NUMBER_PATTERN = re.compile(r"\d+")
 ONLY_NUMBERS_PATTERN = re.compile(r"\b\d+\b")
 QUOTED_TEXT_PATTERN = re.compile(r'(["\']).*?\1')
 HEX_PATTERN = re.compile(r"\b0x[0-9a-fA-F]+\b")
-LINUX_PATH_PATTERN = re.compile(r'(/(?:[\w.-]+/)*[\w.-]+)')
+LINUX_PATH_PATTERN = re.compile(r"(/(?:[\w.-]+/)*[\w.-]+)")
 
 
 logger = logging.getLogger(__name__)
@@ -72,14 +72,13 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
             logger.error(f"Attempt {attempt} failed: {e}. Retrying...")
 
             if attempt == max_retries:
-
                 try:
                     list_llms = json.loads(os.environ["MODEL_LIST"])
                 except (KeyError, json.JSONDecodeError) as parse_error:
                     logger.error(f"Failed to parse MODEL_LIST: {parse_error}")
                     list_llms = []
 
-                if len(list_llms)>1 and not PERSONAL_ENDPOINT:
+                if len(list_llms) > 1 and not PERSONAL_ENDPOINT:
                     model_name = handle_text_file(mode="read")
                     if model_name == "ExceptionFile":
                         model_name = list_llms[1]
@@ -92,9 +91,9 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
                 return LLM_ENDPOINT_FAILED
             time.sleep(0.5)
 
+
 def get_next_text(current_text, text_list):
-    """
-    Return the next text after `current_text` in `text_list`, circularly.
+    """Return the next text after `current_text` in `text_list`, circularly.
     If `current_text` is not found, return the first element.
     """
     if not text_list:
@@ -121,6 +120,7 @@ def convert_paths_to_token(text: str, path_token: str = "<PATH>") -> str:
     """
     tokenized_text = LINUX_PATH_PATTERN.sub(path_token, text)
     return tokenized_text
+
 
 def convert_numbers_to_token(text: str, token: str = "<NUMBER>") -> str:
     """Helper function convert number to token
@@ -1554,9 +1554,11 @@ def expand_context(original_lines, tuples_list, max_len=CONTEXT_SIZE // 2):
         if offset_idx >= 100:
             return "\n".join([original_lines[i] for i in pd.unique(sorted(index_to_add))])
 
+
 def sanitize_xss(text: str):
     text = nh3.clean(text)
     return text
+
 
 def extract_answer(text: str) -> str:
     """Remove the <think>...</think> reasoning part and return the remaining answer."""
@@ -1565,9 +1567,9 @@ def extract_answer(text: str) -> str:
     # Strip whitespace and return the remaining text
     return cleaned.strip()
 
+
 def handle_text_file(mode="read", content=None, filename="model.txt", append=False):
-    """
-    Read or write text to a file.
+    """Read or write text to a file.
 
     Parameters:
     -----------
@@ -1603,7 +1605,7 @@ def handle_text_file(mode="read", content=None, filename="model.txt", append=Fal
             # Return empty list instead of error
             return "ExceptionFile"
 
-        with open(filename, "r", encoding="utf-8") as f:
+        with open(filename, encoding="utf-8") as f:
             return f.readline().strip()
 
     else:
@@ -1611,8 +1613,7 @@ def handle_text_file(mode="read", content=None, filename="model.txt", append=Fal
 
 
 def prioritize_lines_by_keywords(log_lines, keywords):
-    """
-    Reorder log lines based on keyword priority.
+    """Reorder log lines based on keyword priority.
     Lines with the first keyword appear first, then the second, etc.
     Lines without any keyword appear at the end.
 

@@ -31,7 +31,7 @@ from logsage.auto_resume_policy.consts import (
     CONTEXT_SIZE,
     DOMAIN_SIZE,
     LLM_ENDPOINT_FAILED,
-    NUMBER_LAST_LINES, HIGH_PRIO_WORDS,
+    NUMBER_LAST_LINES,
 )
 from logsage.auto_resume_policy.prompts import (
     template_app_checkpointing,
@@ -50,6 +50,7 @@ from logsage.auto_resume_policy.utils import (
     convert_hex_to_special_token,
     convert_long_words_to_special_token,
     convert_numbers_to_token,  # .
+    convert_paths_to_token,
     create_batches_long,
     expand_context,
     extract_answer,
@@ -59,7 +60,7 @@ from logsage.auto_resume_policy.utils import (
     remove_not_errors,
     replace_quoted_text_with_token,
     retry_operation,
-    return_not_benign, prioritize_lines_by_keywords, convert_paths_to_token,
+    return_not_benign,
 )
 
 # setup uvicorn logger
@@ -171,7 +172,6 @@ def create_drain_clusters(
     Returns:
         Unique log lines, Unique log patterns
     """
-
     if tm_text is None:
         tm_text = []
     if tm_text_original is None:
@@ -233,6 +233,7 @@ def create_drain_clusters(
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
 
+
 def create_clusters(
     tm_text: list | None = None, tm_text_original: list | None = None
 ) -> tuple[list[str], list[str], list[str], list[str], dict, dict]:
@@ -245,19 +246,18 @@ def create_clusters(
     Returns:
         Unique log lines, Unique log patterns
     """
-
     if tm_text is None:
         tm_text = []
     if tm_text_original is None:
         tm_text_original = []
 
-    #tm_text_cleaned = get_templating(tm_text)
-    #tm_text_pattern = tm_text_cleaned.copy()
+    # tm_text_cleaned = get_templating(tm_text)
+    # tm_text_pattern = tm_text_cleaned.copy()
 
     tm_text_cleaned_original = get_templating(tm_text_original)
     tm_text_pattern_original = tm_text_cleaned_original.copy()
 
-    pattern_map = dict(zip(tm_text_original, tm_text_pattern_original))
+    pattern_map = dict(zip(tm_text_original, tm_text_pattern_original, strict=False))
     tm_text_pattern = [pattern_map[line] for line in tm_text]
 
     seen = set()
@@ -280,6 +280,7 @@ def create_clusters(
     dict_text_pattern_long = dict(zip(tm_text_original, tm_text_pattern_original, strict=False))
 
     return tm_text, tm_text_pattern, tm_text_pattern_original, error_full, dict_text_pattern, dict_text_pattern_long
+
 
 def create_clusters_without_drain(
     tm_text: list | None = None, tm_text_original: list | None = None
@@ -588,11 +589,11 @@ def return_application_errors(llm: ChatNVIDIA, tm_text: list, cache_dict: LRUCac
         dict_text_pattern = dict(zip(tm_text, tm_text_pattern, strict=True))
         dict_text_pattern_long = dict(zip(tm_text, tm_text_pattern, strict=True))
 
-    #checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
+    # checkpointing_lines = [line for line in tm_text_original if "checkpoint" in line]
 
-    #checkpointing_lines, checkpointing_patterns, _, _ = create_clusters_without_drain(
+    # checkpointing_lines, checkpointing_patterns, _, _ = create_clusters_without_drain(
     #    checkpointing_lines, checkpointing_lines
-    #)
+    # )
 
     checkpointing_lines = [line for line in tm_text if "checkpoint" in line]
     checkpointing_patterns = [line for line in tm_text_pattern if "checkpoint" in line]

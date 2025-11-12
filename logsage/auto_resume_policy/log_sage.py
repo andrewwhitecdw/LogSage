@@ -15,14 +15,12 @@
 
 import argparse
 import logging
-import uuid
 import re
-from threading import Lock
-from typing import Dict, List, Union
 import time
+import uuid
+from threading import Lock
 
-from PIL.ImageChops import constant
-from langchain_nvidia_ai_endpoints import ChatNVIDIA
+from langchain_nvidia_ai_endpoints import ChatNVIDIA, Model, register_model
 
 from logsage.auto_resume_policy.attribution_classes import (
     AppLogs,
@@ -33,18 +31,16 @@ from logsage.auto_resume_policy.attribution_classes import (
     LRUCache,
 )
 from logsage.auto_resume_policy.config import Config
-from logsage.auto_resume_policy.consts import XSS_FILTERING, PERSONAL_ENDPOINT, CONTEXT_SIZE
+from logsage.auto_resume_policy.consts import CONTEXT_SIZE, PERSONAL_ENDPOINT, XSS_FILTERING
 from logsage.auto_resume_policy.error_attribution import get_proposed_solution_cat
 from logsage.auto_resume_policy.error_extraction import return_application_errors
-from logsage.auto_resume_policy.utils import sanitize_xss, handle_text_file
-
-from langchain_nvidia_ai_endpoints import Model, register_model
+from logsage.auto_resume_policy.utils import handle_text_file, sanitize_xss
 
 # Global cleanup lock for thread safety
 logs_lock = Lock()
 
 # Keep logs for 24 hours before auto cleanup
-LOG_EXPIRY_SECONDS = 24*60*60
+LOG_EXPIRY_SECONDS = 24 * 60 * 60
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -53,11 +49,12 @@ logger = logging.getLogger(__name__)
 cache_dict = LRUCache(1_000_000)
 cache_user_dict = {}
 # Each log entry now includes both logs and a timestamp
-logs_dict: Dict[str, Dict[str, Union[float, List[str]]]] = {}
+logs_dict: dict[str, dict[str, float | list[str]]] = {}
 attributionid_jobid_dict: dict[str, str] = {}
 attributionid_userid_dict: dict[str, str] = {}
 
 config = Config()
+
 
 def get_llm():
     """Initialize and return an LLM instance (ChatNVIDIA)."""
@@ -69,7 +66,7 @@ def get_llm():
             api_key=config.NVIDIA_API_KEY,
             temperature=0.0,
             top_p=1,
-            max_tokens=CONTEXT_SIZE//2,
+            max_tokens=CONTEXT_SIZE // 2,
         )
 
     if PERSONAL_ENDPOINT:
@@ -90,9 +87,7 @@ def get_llm():
     try:
         llm = create_llm(model_name)
     except Exception as e:
-        logger.error(
-            f"Failed to initialize LLM with model '{model_name}': {e}", exc_info=True
-        )
+        logger.error(f"Failed to initialize LLM with model '{model_name}': {e}", exc_info=True)
         # Only retry if fallback makes sense
         if model_name != config.MODEL_NAME:
             logger.info(f"Falling back to default model: {config.MODEL_NAME}")
@@ -102,9 +97,9 @@ def get_llm():
 
     return llm
 
+
 def split_by_cycle(log_lines):
-    """
-    Split a list of log lines into chunks between 'Cycle: N' and 'Cycle: N+1'.
+    """Split a list of log lines into chunks between 'Cycle: N' and 'Cycle: N+1'.
 
     Args:
         log_lines (list[str]): Lines from the log.
@@ -143,6 +138,7 @@ def split_by_cycle(log_lines):
 
     return chunks
 
+
 def get_attribution_from_file(log_path, isolation, attribution, verbose):
     """Function to return application logs errors and resume policy
 
@@ -158,7 +154,9 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
     """
     logger.info("Job processing started")
 
-    if (not PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY)) or (PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY or not config.MODEL_FUNCTION_ID)):
+    if (not PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY)) or (
+        PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY or not config.MODEL_FUNCTION_ID)
+    ):
         logger.info("Missing NVIDIA endpoint env var")
         return ErrorAttribution(
             application_errors_full=[],
@@ -187,10 +185,7 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
     application_errors_full = [error[0] for error in app_data.application_errors_list_full]
 
     if XSS_FILTERING:
-        application_errors_list_unique = [
-            sanitize_xss(error)
-            for error in app_data.application_errors_list_unique
-        ]
+        application_errors_list_unique = [sanitize_xss(error) for error in app_data.application_errors_list_unique]
     else:
         application_errors_list_unique = app_data.application_errors_list_unique
 
@@ -225,9 +220,7 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
     )
 
 
-def get_attribution_from_logs(
-    llm: ChatNVIDIA, log_lines: list[str]
-) -> ErrorAttribution:
+def get_attribution_from_logs(llm: ChatNVIDIA, log_lines: list[str]) -> ErrorAttribution:
     """Extract error attribution from application logs.
 
     Args:
@@ -247,10 +240,7 @@ def get_attribution_from_logs(
         application_errors_full = [error[0] for error in app_data.application_errors_list_full]
 
         if XSS_FILTERING:
-            application_errors_list_unique = [
-                sanitize_xss(error)
-                for error in app_data.application_errors_list_unique
-            ]
+            application_errors_list_unique = [sanitize_xss(error) for error in app_data.application_errors_list_unique]
         else:
             application_errors_list_unique = app_data.application_errors_list_unique
 
@@ -288,15 +278,18 @@ def get_attribution_from_logs(
         logger.error(f"Error in attribution analysis: {e!s}")
         raise
 
+
 # Store logs with timestamps instead of raw lists
 # Example: logs_dict[attribution_id] = {"timestamp": time.time(), "logs": log_lines}
+
 
 def clean_logs_dict():
     """Remove expired entries from logs_dict and related dicts."""
     now = time.time()
     with logs_lock:
         expired_keys = [
-            k for k, v in logs_dict.items()
+            k
+            for k, v in logs_dict.items()
             if isinstance(v, dict) and "timestamp" in v and now - v["timestamp"] > LOG_EXPIRY_SECONDS
         ]
         for key in expired_keys:
@@ -397,10 +390,7 @@ def generate_attribution_id(job_id: str, user_id: str = "") -> AttributionID:
         attribution_id_obj = AttributionID(attribution_id=attribution_id)
 
         # Initialize entry with timestamp and empty logs list
-        logs_dict[attribution_id] = {
-            "timestamp": time.time(),
-            "logs": []
-        }
+        logs_dict[attribution_id] = {"timestamp": time.time(), "logs": []}
 
         attributionid_jobid_dict[attribution_id] = job_id
         attributionid_userid_dict[attribution_id] = user_id

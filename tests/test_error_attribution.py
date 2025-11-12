@@ -675,7 +675,7 @@ class TestLLMOutput(unittest.TestCase):
     def test_e2e_stop(self):
         """Test e2e a stop case - jobid: 332148"""
         fake_llm = FakeListLLM(
-            batch_responses=[["yes"], ["yes"]*7],
+            batch_responses=[["yes"], ["yes"] * 7],
             invoke_response=[
                 """yes""",
                 """yes""",
@@ -736,7 +736,7 @@ class TestLLMOutput(unittest.TestCase):
     def test_e2e_restart(self):
         """Test e2e a restart case - jobid: 258966"""
         fake_llm = FakeListLLM(
-            batch_responses=[['yes'],["yes","yes"],["20", "20"]],
+            batch_responses=[["yes"], ["yes", "yes"], ["20", "20"]],
             invoke_response=[
                 """yes""",
                 """yes""",

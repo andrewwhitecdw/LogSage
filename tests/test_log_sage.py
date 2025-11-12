@@ -98,10 +98,7 @@ def mock_get_proposed_solution_cat():
 
 def test_get_attribution_from_logs_success(mock_llm, mock_return_application_errors, mock_get_proposed_solution_cat):
     """Test successful attribution extraction from logs."""
-    result = get_attribution_from_logs(
-        mock_llm,
-        MOCK_LOG_LINES
-    )
+    result = get_attribution_from_logs(mock_llm, MOCK_LOG_LINES)
 
     assert isinstance(result, ErrorAttribution)
     assert result.attribution == "Test attribution"
@@ -190,7 +187,7 @@ def test_generate_attribution_id_success():
     assert result.attribution_id in logs_dict
     assert result.attribution_id in attributionid_jobid_dict
     assert attributionid_jobid_dict[result.attribution_id] == MOCK_JOB_ID
-    assert logs_dict[result.attribution_id]['logs'] == []
+    assert logs_dict[result.attribution_id]["logs"] == []
 
 
 def test_generate_attribution_id_error():
@@ -212,7 +209,7 @@ def test_append_logs_success():
 
     assert isinstance(result, AppLogsLen)
     assert result.lines_len == len(MOCK_LOG_LINES)
-    assert logs_dict[attribution_id]['logs'] == MOCK_LOG_LINES
+    assert logs_dict[attribution_id]["logs"] == MOCK_LOG_LINES
 
 
 def test_append_logs_invalid_id():

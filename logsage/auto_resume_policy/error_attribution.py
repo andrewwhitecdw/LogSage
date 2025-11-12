@@ -28,9 +28,10 @@ from logsage.auto_resume_policy.consts import (
     CONTEXT_SIZE,
     DOMAIN_SIZE,
     HARDWARE_THR_CATEGORY,
+    HARDWARE_THR_LINE,
     ISOLATION_COUNT,
     LLM_ENDPOINT_FAILED,
-    POLICIES, HARDWARE_THR_LINE,  # .
+    POLICIES,  # .
 )
 from logsage.auto_resume_policy.prompts import (
     attribution_category_template,
@@ -53,10 +54,10 @@ from logsage.auto_resume_policy.utils import (
     check_if_iteration,
     check_less_three,
     compress_application_log,
-    compress_application_log_without_num,
     compress_application_log_ordered,
     compress_application_log_ordered_cut,
     compress_application_log_ordered_user_rec,
+    compress_application_log_without_num,
     extract_attribution_explanation,  # .
     get_hardware_regex_errors,
     get_not_hardware_regex_errors,
@@ -131,10 +132,8 @@ def get_attribution_infra(llm, app_data):
     )
     application_log_user_rec = sanitize_log_text(application_log_user_rec)
 
-    template_proposed_solution = (
-        f"""{attribution_infra_template}
+    template_proposed_solution = f"""{attribution_infra_template}
         These are the application errors: {application_log_user_rec}"""
-    )
 
     prompt_prop_sol = PromptTemplate.from_template(template_proposed_solution)
 
@@ -292,7 +291,11 @@ def check_restart_or_stop(log_text: str) -> str:
 
 
 def get_proposed_solution_policies(
-    llm: ChatNVIDIA, policies: list, app_data: ApplicationData, attribution: bool = True, verbose: bool = True,
+    llm: ChatNVIDIA,
+    policies: list,
+    app_data: ApplicationData,
+    attribution: bool = True,
+    verbose: bool = True,
 ) -> tuple[str, str, str]:
     """Function to recommend resume policy
 
@@ -342,18 +345,18 @@ def get_proposed_solution_policies(
     logger.info(f"Checkpointing status: {app_data.checkpoint_saved}")
     logger.info(f"Training status: {app_data.training_started}")
 
-    #if not app_data.checkpoint_saved and app_data.training_started == "JOB NOT STARTED":
+    # if not app_data.checkpoint_saved and app_data.training_started == "JOB NOT STARTED":
     if not app_data.checkpoint_saved:
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_stop
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_no_checkpoint_restart
     else:
         policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_stop
-        #if app_data.checkpoint_saved:
+        # if app_data.checkpoint_saved:
         #    policies_dict["Suggest to NOT RESTART THE JOB IMMEDIATELY"] += "\n" + suggest_yes_checkpoint_stop_extension
         policies_dict["Suggest to RESTART THE JOB IMMEDIATELY"] = suggest_yes_checkpoint_restart
 
     # General instructions
-    if app_data.checkpoint_saved:#app_data.training_started == "JOB STARTED" or app_data.checkpoint_saved:
+    if app_data.checkpoint_saved:  # app_data.training_started == "JOB STARTED" or app_data.checkpoint_saved:
         if not flag_remove:
             template_policy_instructions = template_policy_instructions_training_started
         else:
@@ -399,11 +402,8 @@ def get_proposed_solution_policies(
     result_proposed_sol = ""
 
     if attribution:
-
-        template_proposed_solution = (
-            f"""{attribution_category_template}
+        template_proposed_solution = f"""{attribution_category_template}
             These are the application errors: {application_log}"""
-        )
 
         prompt_prop_sol = PromptTemplate.from_template(template_proposed_solution)
 
@@ -603,10 +603,14 @@ def get_cordon_nodes(
     # Extract all the hardware errors >= HARDWARE_THR_LINE confidence
     conf_pattern = dict(zip(patterns_errors, batch_conf, strict=True))
 
-    errors_list_hardware_patterns = [patterns_errors[i] for i in range(len(patterns_errors)) if batch_conf[i] >= HARDWARE_THR_LINE]
+    errors_list_hardware_patterns = [
+        patterns_errors[i] for i in range(len(patterns_errors)) if batch_conf[i] >= HARDWARE_THR_LINE
+    ]
 
     errors_list_hardware_raw = [
-        unique_application_errors[i] for i in range(len(unique_application_errors)) if batch_conf[i] >= HARDWARE_THR_LINE
+        unique_application_errors[i]
+        for i in range(len(unique_application_errors))
+        if batch_conf[i] >= HARDWARE_THR_LINE
     ]
 
     errors_list_hardware_list = [
@@ -657,7 +661,6 @@ def get_cordon_nodes(
         cordon_node_global_1o1_template = cordon_node_global_1o1_template_num
 
         if len(errors_list_hardware_full) == 0:
-
             errors_list_hardware_full = errors_list_hardware_full_no_gpu
 
             gpu_ranks_flag = False

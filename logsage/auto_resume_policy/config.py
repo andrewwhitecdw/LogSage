@@ -15,6 +15,7 @@
 
 import os
 
+
 # App configuration
 class Config:
     ATTRIBUTION: bool = os.environ.get("LOGSAGE_ATTRIBUTION", "true").lower() == "true"
@@ -33,5 +34,3 @@ class Config:
             raise ValueError("MODEL_NAME is required")
         if not cls.MODEL_FUNCTION_ID:
             raise ValueError("MODEL_FUNCTION_ID is required")
-
-

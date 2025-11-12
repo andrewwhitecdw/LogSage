@@ -39,16 +39,7 @@ ERROR_WORDS = [
     "userbuffers.cu",
 ]
 
-HIGH_PRIO_WORDS = [
-    "error:",
-    "exception:",
-    "error(",
-    "exception(",
-    "error",
-    "exception",
-    "failure",
-    "crash"
-]
+HIGH_PRIO_WORDS = ["error:", "exception:", "error(", "exception(", "error", "exception", "failure", "crash"]
 
 HARDWARE_WORDS = [
     "uncorrectable ECC error encountered",
