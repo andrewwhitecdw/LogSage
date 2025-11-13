@@ -88,7 +88,8 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
                                 model_name = get_next_text(current_model, list_llms)
                             else:
                                 model_name = list_llms[0]
-                        except:
+                        except Exception as e:
+                            logger.warning(f"Failed to get config.MODEL_NAME: {e}")
                             model_name = list_llms[0]
 
                     else:
