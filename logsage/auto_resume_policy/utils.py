@@ -81,8 +81,8 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
                 if len(list_llms) > 1 and not PERSONAL_ENDPOINT:
                     model_name = handle_text_file(mode="read")
                     if model_name == "ExceptionFile":
-                        current_model = os.environ["MODEL_NAME"]
-                        if current_model in list_llms:
+                        current_model = os.environ.get("MODEL_NAME", "")
+                        if current_model and current_model in list_llms:
                             model_name = get_next_text(current_model, list_llms)
                         else:
                             model_name = list_llms[0]
