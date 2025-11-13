@@ -103,11 +103,11 @@ The following constants are defined and used across the system for batching, tra
 
    - From Log Lines
 
-   Function: `get_attribution_from_logs(llm, log_lines)`
+     Function: `get_attribution_from_logs(llm, log_lines)`
 
-   Provides direct in-memory attribution for logs supplied as a Python list.
+     Provides direct in-memory attribution for logs supplied as a Python list.
 
-   Ideal for streaming or interactive analysis scenarios.
+     Ideal for streaming or interactive analysis scenarios.
 
 3. Log Storage and Management
 
