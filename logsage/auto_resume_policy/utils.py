@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 
 def retry_operation(operation, max_retries=5) -> str | list[str]:
-    """Helper function to retry batch operations with exponential backoff.
+    """Helper function to retry batch operations with fixed backoff.
 
     Args:
         operation: Callable that performs the batch operation
@@ -81,11 +81,17 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
                 if len(list_llms) > 1 and not PERSONAL_ENDPOINT:
                     model_name = handle_text_file(mode="read")
                     if model_name == "ExceptionFile":
-                        current_model = os.environ.get("MODEL_NAME", "")
-                        if current_model and current_model in list_llms:
-                            model_name = get_next_text(current_model, list_llms)
-                        else:
+                        try:
+                            from logsage.auto_resume_policy.log_sage import config
+
+                            current_model = config.MODEL_NAME
+                            if current_model and current_model in list_llms:
+                                model_name = get_next_text(current_model, list_llms)
+                            else:
+                                model_name = list_llms[0]
+                        except:
                             model_name = list_llms[0]
+
                     else:
                         model_name = get_next_text(model_name, list_llms)
 
