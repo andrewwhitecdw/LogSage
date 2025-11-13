@@ -37,7 +37,6 @@ from logsage.auto_resume_policy.consts import (
     JOB_STARTED_NOT_DICT,
     LLM_ENDPOINT_FAILED,
     NOT_HARDWARE_WORDS,
-    PERSONAL_ENDPOINT,
 )  # .
 
 # Precompile regex patterns for better performance
@@ -52,7 +51,7 @@ logger = logging.getLogger(__name__)
 
 
 def retry_operation(operation, max_retries=5) -> str | list[str]:
-    """Helper function to retry batch operations with exponential backoff.
+    """Helper function to retry batch operations with fixed backoff.
 
     Args:
         operation: Callable that performs the batch operation
@@ -78,10 +77,21 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
                     logger.error(f"Failed to parse MODEL_LIST: {parse_error}")
                     list_llms = []
 
-                if len(list_llms) > 1 and not PERSONAL_ENDPOINT:
+                from logsage.auto_resume_policy.log_sage import config
+
+                if len(list_llms) > 1 and not config.PERSONAL_ENDPOINT:
                     model_name = handle_text_file(mode="read")
                     if model_name == "ExceptionFile":
-                        model_name = list_llms[1]
+                        try:
+                            current_model = config.MODEL_NAME
+                            if current_model and current_model in list_llms:
+                                model_name = get_next_text(current_model, list_llms)
+                            else:
+                                model_name = list_llms[0]
+                        except Exception as e:
+                            logger.warning(f"Failed to get config.MODEL_NAME: {e}")
+                            model_name = list_llms[0]
+
                     else:
                         model_name = get_next_text(model_name, list_llms)
 
@@ -1568,7 +1578,7 @@ def extract_answer(text: str) -> str:
     return cleaned.strip()
 
 
-def handle_text_file(mode="read", content=None, filename="model.txt", append=False):
+def handle_text_file(mode="read", content=None, filename="model.txt"):
     """Read or write text to a file.
 
     Parameters:
@@ -1596,9 +1606,9 @@ def handle_text_file(mode="read", content=None, filename="model.txt", append=Fal
         if isinstance(content, list):
             content = "\n".join(map(str, content))
 
-        file_mode = "a" if append else "w"
+        file_mode = "w"
         with open(filename, file_mode, encoding="utf-8") as f:
-            f.write(content + ("\n" if not content.endswith("\n") else ""))
+            f.write(content.strip())
 
     elif mode == "read":
         if not os.path.exists(filename):
@@ -1610,32 +1620,3 @@ def handle_text_file(mode="read", content=None, filename="model.txt", append=Fal
 
     else:
         return "ExceptionFile"
-
-
-def prioritize_lines_by_keywords(log_lines, keywords):
-    """Reorder log lines based on keyword priority.
-    Lines with the first keyword appear first, then the second, etc.
-    Lines without any keyword appear at the end.
-
-    Args:
-        log_lines (list[str]): List of log lines.
-        keywords (list[str]): Keywords in priority order.
-
-    Returns:
-        list[str]: Reordered log lines.
-    """
-    prioritized = []
-    remaining = log_lines.copy()
-
-    # Process keywords in order
-    for kw in keywords:
-        kw_lower = kw.lower()
-        matches = [line for line in remaining if kw_lower in line.lower()]
-        prioritized.extend(matches)
-        # Remove matched lines from remaining
-        remaining = [line for line in remaining if line not in matches]
-
-    # Append lines without any keywords at the end
-    prioritized.extend(remaining)
-
-    return prioritized

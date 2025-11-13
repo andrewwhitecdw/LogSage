@@ -24,6 +24,7 @@ class Config:
     NVIDIA_API_KEY: str = os.environ.get("NVIDIA_API_KEY", "")
     MODEL_NAME: str = os.environ.get("MODEL_NAME", "")
     MODEL_FUNCTION_ID: str = os.environ.get("MODEL_FUNCTION_ID", "")
+    PERSONAL_ENDPOINT: bool = os.environ.get("PERSONAL_ENDPOINT", "true").lower() == "true"
 
     @classmethod
     def validate(cls):

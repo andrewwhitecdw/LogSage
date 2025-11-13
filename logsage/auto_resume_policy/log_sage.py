@@ -31,7 +31,7 @@ from logsage.auto_resume_policy.attribution_classes import (
     LRUCache,
 )
 from logsage.auto_resume_policy.config import Config
-from logsage.auto_resume_policy.consts import CONTEXT_SIZE, PERSONAL_ENDPOINT, XSS_FILTERING
+from logsage.auto_resume_policy.consts import CONTEXT_SIZE, XSS_FILTERING
 from logsage.auto_resume_policy.error_attribution import get_proposed_solution_cat
 from logsage.auto_resume_policy.error_extraction import return_application_errors
 from logsage.auto_resume_policy.utils import handle_text_file, sanitize_xss
@@ -69,7 +69,7 @@ def get_llm():
             max_tokens=CONTEXT_SIZE // 2,
         )
 
-    if PERSONAL_ENDPOINT:
+    if config.PERSONAL_ENDPOINT:
         register_model(
             Model(
                 id=config.MODEL_NAME,
@@ -154,8 +154,9 @@ def get_attribution_from_file(log_path, isolation, attribution, verbose):
     """
     logger.info("Job processing started")
 
-    if (not PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY)) or (
-        PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY or not config.MODEL_FUNCTION_ID)
+    if (not config.PERSONAL_ENDPOINT and (not config.MODEL_NAME or not config.NVIDIA_API_KEY)) or (
+        config.PERSONAL_ENDPOINT
+        and (not config.MODEL_NAME or not config.NVIDIA_API_KEY or not config.MODEL_FUNCTION_ID)
     ):
         logger.info("Missing NVIDIA endpoint env var")
         return ErrorAttribution(
