@@ -37,7 +37,6 @@ from logsage.auto_resume_policy.consts import (
     JOB_STARTED_NOT_DICT,
     LLM_ENDPOINT_FAILED,
     NOT_HARDWARE_WORDS,
-    PERSONAL_ENDPOINT,
 )  # .
 
 # Precompile regex patterns for better performance
@@ -78,12 +77,12 @@ def retry_operation(operation, max_retries=5) -> str | list[str]:
                     logger.error(f"Failed to parse MODEL_LIST: {parse_error}")
                     list_llms = []
 
-                if len(list_llms) > 1 and not PERSONAL_ENDPOINT:
+                from logsage.auto_resume_policy.log_sage import config
+
+                if len(list_llms) > 1 and not config.PERSONAL_ENDPOINT:
                     model_name = handle_text_file(mode="read")
                     if model_name == "ExceptionFile":
                         try:
-                            from logsage.auto_resume_policy.log_sage import config
-
                             current_model = config.MODEL_NAME
                             if current_model and current_model in list_llms:
                                 model_name = get_next_text(current_model, list_llms)
