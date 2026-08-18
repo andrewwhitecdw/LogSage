@@ -123,7 +123,7 @@ test: ## Execute pytest tests under the tests directory
 	@echo "Testing completed."
 
 test-html: ## Execute pytest tests under the tests directory with html report
-	@poetry run pytest tests --junitxml=report.xml tests
+	@poetry run pytest tests --junitxml=report.xml
 	@echo "Testing completed."
 
 test-coverage: ## Execute pytest tests under the tests directory with coverage report
